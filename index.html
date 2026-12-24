@@ -1,0 +1,373 @@
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>My Video Bot Hub</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://telegram.org/js/telegram-web-app.js"></script>
+    <script src="https://adgram.ai/sdk.js"></script>
+    <style>
+        .rainbow-border {
+            background: linear-gradient(60deg, #f7931a, #ff007f, #7928ca, #00dfd8);
+            padding: 2px;
+            border-radius: 1rem;
+        }
+        #splash-screen {
+            position: fixed;
+            inset: 0;
+            background-color: #0f172a;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            z-index: 9999;
+            transition: opacity 0.5s ease;
+        }
+    </style>
+</head>
+<body class="bg-[#0f172a] text-white min-h-screen font-sans pb-10">
+
+    <div id="splash-screen">
+        <img src="https://files.catbox.moe/ltjvrt.png" class="w-24 h-24 rounded-full object-cover border-2 border-orange-500 shadow-2xl animate-pulse">
+        <h2 class="text-orange-500 font-bold text-lg mt-3">My Video Bot Hub</h2>
+        <p id="splash-loading-text" class="text-xs text-slate-400 mt-1">লোড হচ্ছে, একটু অপেক্ষা করুন...</p>
+    </div>
+
+    <div id="lang-popup-modal" class="fixed inset-0 bg-black/85 flex items-center justify-center p-4 hidden z-[9998]">
+        <div class="bg-[#1e293b] w-full max-w-sm rounded-2xl p-5 border border-slate-700 text-center relative shadow-2xl">
+            <h3 id="lang-popup-title" class="font-bold text-base text-yellow-400 mb-1.5">🌐 ভাষা নির্বাচন করুন</h3>
+            <p id="lang-popup-desc" class="text-xs text-slate-300 mb-4 leading-relaxed">
+                আপনি যে ভাষা সিলেক্ট করবেন, বট ও ভিডিওর ক্যাপশন সেই ভাষায় থাকবে।
+            </p>
+            <div class="grid grid-cols-2 gap-2.5">
+                <button type="button" onclick="selectLanguageFromPopup('bn')" class="bg-emerald-600 hover:bg-emerald-700 text-white font-semibold py-2.5 px-3 rounded-xl text-xs transition shadow">🇧🇩 বাংলা</button>
+                <button type="button" onclick="selectLanguageFromPopup('en')" class="bg-blue-600 hover:bg-blue-700 text-white font-semibold py-2.5 px-3 rounded-xl text-xs transition shadow">🇺🇸 English</button>
+                <button type="button" onclick="selectLanguageFromPopup('ru')" class="bg-purple-600 hover:bg-purple-700 text-white font-semibold py-2.5 px-3 rounded-xl text-xs transition shadow">🇷🇺 Русский</button>
+                <button type="button" onclick="selectLanguageFromPopup('ko')" class="bg-amber-500 hover:bg-amber-600 text-slate-950 font-bold py-2.5 px-3 rounded-xl text-xs transition shadow">🇰🇷 한국어</button>
+            </div>
+        </div>
+    </div>
+
+    <header class="flex items-center justify-between px-4 py-3 bg-[#1e293b] border-b border-slate-800 sticky top-0 z-50">
+        <div class="flex items-center space-x-2">
+            <span class="text-orange-500 font-bold text-lg">🔥 My Video Bot Hub</span>
+        </div>
+        <div class="flex items-center space-x-2">
+            <button type="button" onclick="openLanguagePopup(true)" title="Language" class="bg-slate-700 hover:bg-slate-600 px-2.5 h-8 rounded-lg text-slate-200 transition flex items-center justify-center text-xs font-semibold">🌐 <span id="header-lang-badge" class="ml-1">BN</span></button>
+            <button onclick="checkAdminAccess()" class="bg-slate-700 hover:bg-slate-600 w-8 h-8 rounded-lg text-slate-200 transition flex items-center justify-center text-sm">⚙️</button>
+        </div>
+    </header>
+
+    <main class="p-4 max-w-md mx-auto space-y-4">
+        <div class="flex items-center justify-between text-yellow-400 font-semibold text-sm">
+            <div class="flex items-center space-x-1">
+                <span>⚡</span>
+                <span id="recent-added-label">Recent Added</span>
+            </div>
+        </div>
+
+        <div id="video-container" class="space-y-4">
+            <p id="video-loading-text" class="text-center text-xs text-slate-500 py-10">ভিডিও লোড হচ্ছে...</p>
+        </div>
+
+        <div id="pagination-container" class="flex justify-center items-center space-x-3 py-4 hidden">
+            <button id="prev-btn" onclick="changePage(-1)" class="px-3 py-1.5 bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs rounded-lg border border-slate-700 transition disabled:opacity-40">&lt; Prev</button>
+            <span id="page-info" class="text-xs text-yellow-400 font-bold">Page 1</span>
+            <button id="next-btn" onclick="changePage(1)" class="px-3 py-1.5 bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs rounded-lg border border-slate-700 transition disabled:opacity-40">Next &gt;</button>
+        </div>
+    </main>
+
+    <div id="admin-modal" class="fixed inset-0 bg-black/80 flex items-center justify-center p-4 hidden z-50">
+        <div class="bg-[#1e293b] w-full max-w-sm rounded-2xl p-5 border border-slate-700 relative shadow-2xl max-h-[90vh] overflow-y-auto">
+            <button onclick="closeAdminModal()" class="absolute top-3 right-3 text-slate-400 hover:text-white font-bold text-lg">✕</button>
+
+            <div id="admin-login-box">
+                <h3 class="font-bold text-sm text-yellow-400 mb-3">🔐 অ্যাডমিন প্যানেল লগইন</h3>
+                <input type="password" id="admin-pass" placeholder="পাসওয়ার্ড দিন" class="w-full bg-slate-900 border border-slate-700 rounded-lg p-2.5 text-xs text-white mb-3 focus:outline-none focus:border-orange-500">
+                <button onclick="checkAdminPassword()" class="w-full bg-orange-600 hover:bg-orange-700 text-white font-medium py-2 rounded-lg text-xs transition">লগইন করুন</button>
+            </div>
+
+            <div id="admin-panel-box" class="hidden space-y-4">
+                <div class="bg-slate-900 p-3 rounded-xl border border-slate-700 space-y-2">
+                    <h3 class="font-bold text-xs text-yellow-400">📢 ব্রডকাস্ট নোটিশ</h3>
+                    <input type="text" id="broadcast-photo" placeholder="ছবির লিঙ্ক বা File ID (ঐচ্ছিক)" class="w-full bg-slate-800 border border-slate-700 rounded-lg p-2 text-xs text-white">
+                    <textarea id="broadcast-msg" rows="3" placeholder="ঘোষণা লিখুন..." class="w-full bg-slate-800 border border-slate-700 rounded-lg p-2 text-xs text-white"></textarea>
+                    <button id="broadcast-send-btn" type="button" onclick="sendBroadcast()" class="w-full bg-cyan-600 hover:bg-cyan-500 text-white font-medium py-2 rounded-lg text-xs transition">সবার কাছে পাঠান 🚀</button>
+                    <p id="broadcast-status" class="text-center text-[11px] text-red-400"></p>
+                </div>
+
+                <div class="bg-slate-900 p-3 rounded-xl border border-slate-700 space-y-1.5 text-xs">
+                    <h3 class="font-bold text-yellow-400 mb-1">📊 লাইভ স্ট্যাটস</h3>
+                    <div class="flex justify-between">
+                        <span>মোট ইউজার: <strong id="stat-total-users" class="text-emerald-400">0</strong></span>
+                        <span>লাইভ: <strong id="stat-live-users" class="text-cyan-400">0</strong></span>
+                    </div>
+                    <div>মোট ভিডিও: <strong id="stat-total-videos" class="text-orange-400">0</strong></div>
+                </div>
+
+                <h3 class="font-bold text-sm text-emerald-400">🛠️ নতুন ভিডিও আপলোড</h3>
+                <textarea id="inp-thumb" rows="2" placeholder="থাম্বনেইল লিংক বা File ID" class="w-full bg-slate-900 border border-slate-700 rounded-lg p-2 text-xs text-white"></textarea>
+                <input type="text" id="inp-caption" placeholder="ভিডিওর ক্যাপশন" class="w-full bg-slate-900 border border-slate-700 rounded-lg p-2 text-xs text-white">
+                <input type="text" id="inp-videourl" placeholder="Telegram Video File ID" class="w-full bg-slate-900 border border-slate-700 rounded-lg p-2 text-xs text-white">
+                <input type="text" id="inp-parts" value="2 Parts" class="w-full bg-slate-900 border border-slate-700 rounded-lg p-2 text-xs text-white">
+                <button onclick="addNewVideo()" class="w-full bg-emerald-600 hover:bg-emerald-700 text-white font-medium py-2.5 rounded-lg text-xs transition">সংরক্ষণ করুন</button>
+
+                <input type="text" id="target-channel-id" placeholder="@channel_username অথবা -100..." class="w-full bg-slate-900 border border-slate-700 rounded-lg p-2 text-xs text-white">
+                <p id="channel-post-status" class="text-[11px] text-slate-400"></p>
+                <div id="admin-video-list" class="space-y-2 max-h-48 overflow-y-auto"></div>
+            </div>
+        </div>
+    </div>
+
+    <div id="unlock-modal" class="fixed inset-0 bg-black/85 flex items-center justify-center p-4 hidden z-50">
+        <div class="bg-[#1e293b] w-full max-w-sm rounded-2xl p-5 border border-slate-700 relative text-center shadow-2xl">
+            <button onclick="closeUnlockModal()" class="absolute top-3 right-3 text-slate-400 hover:text-white font-bold text-lg">✕</button>
+            <h3 class="font-bold text-sm text-yellow-400 mb-2">🔒 AdGram অ্যাড দেখে আনলক করুন</h3>
+            <p class="text-xs text-slate-300 mb-4">অ্যাড শেষ হলে স্বয়ংক্রিয়ভাবে বটে সিগন্যাল যাবে এবং ভিডিও আপনার ইনবক্সে আসবে।</p>
+            <button id="adgram-unlock-btn" type="button" onclick="watchAdgramAndUnlock()" class="w-full bg-cyan-500 hover:bg-cyan-600 text-slate-950 font-bold py-3 rounded-xl text-xs transition">
+                🎬 Watch AdGram Ad & Unlock
+            </button>
+            <p id="adgram-status" class="text-xs text-yellow-400 mt-3 min-h-[18px]"></p>
+        </div>
+    </div>
+
+    <script>
+        const tg = window.Telegram && window.Telegram.WebApp;
+        try { tg.ready(); tg.expand(); } catch (e) {}
+
+        const BOT_USERNAME = "bd_video_new_bot";
+        const API_BASE = "https://bd-video-bot.onrender.com";
+        const ADMIN_TELEGRAM_IDS = [5449404721, 8326665891];
+        const ADGRAM_BLOCK_ID = "YOUR_ADGRAM_BLOCK_ID"; // AdGram প্যানেল থেকে বসান
+        const DEFAULT_THUMB_URL = "https://files.catbox.moe/ltjvrt.png";
+
+        let adController = null;
+        if (window.Adsgram && ADGRAM_BLOCK_ID !== "YOUR_ADGRAM_BLOCK_ID") {
+            try { adController = window.Adsgram.init({ blockId: ADGRAM_BLOCK_ID }); } catch (e) {}
+        }
+
+        let videosData = [];
+        let currentPage = 1;
+        let totalPages = 1;
+        let currentUnlockedVideoId = null;
+
+        function getActiveLang() {
+            const saved = (localStorage.getItem("my_bot_selected_lang") || "").toLowerCase();
+            return ["bn", "en", "ru", "ko"].includes(saved) ? saved : "bn";
+        }
+
+        function openLanguagePopup(forceShow = false) {
+            if (!forceShow && localStorage.getItem("my_bot_selected_lang")) return;
+            document.getElementById("lang-popup-modal").classList.remove("hidden");
+        }
+
+        async function selectLanguageFromPopup(langCode) {
+            localStorage.setItem("my_bot_selected_lang", langCode);
+            document.getElementById("header-lang-badge").innerText = langCode.toUpperCase();
+            document.getElementById("lang-popup-modal").classList.add("hidden");
+            const uid = tg && tg.initDataUnsafe && tg.initDataUnsafe.user ? tg.initDataUnsafe.user.id : null;
+            if (uid) {
+                fetch(`${API_BASE}/api/set-user-lang`, {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({ user_id: uid, lang: langCode })
+                }).catch(() => {});
+            }
+            await fetchVideosFromBackend(currentPage);
+        }
+
+        function hideSplashScreen() {
+            const s = document.getElementById("splash-screen");
+            if (s && s.style.display !== "none") {
+                s.style.opacity = "0";
+                setTimeout(() => s.style.display = "none", 400);
+            }
+        }
+
+        async function fetchVideosFromBackend(page = 1) {
+            try {
+                const res = await fetch(`${API_BASE}/api/get-videos?page=${page}&lang=${getActiveLang()}&t=${Date.now()}`, { cache: "no-store" });
+                const data = await res.json();
+                videosData = Array.isArray(data.videos) ? data.videos : [];
+                currentPage = data.current_page || 1;
+                totalPages = data.total_pages || 1;
+                renderVideos();
+                renderAdminVideoList();
+            } catch (e) {
+                document.getElementById("video-container").innerHTML = `<p class="text-center text-xs text-red-400 py-8">সার্ভার থেকে ডেটা লোড করা যায়নি।</p>`;
+            } finally {
+                hideSplashScreen();
+                openLanguagePopup(false);
+            }
+        }
+
+        function renderVideos() {
+            const box = document.getElementById("video-container");
+            box.innerHTML = "";
+            if (!videosData.length) {
+                box.innerHTML = `<p class="text-center text-xs text-slate-400 py-10">কোনো ভিডিও নেই।</p>`;
+                return;
+            }
+            videosData.forEach(v => {
+                const thumb = v.thumb_link || DEFAULT_THUMB_URL;
+                const card = document.createElement("div");
+                card.className = "rainbow-border shadow-xl";
+                card.innerHTML = `
+                    <div class="bg-[#1e293b] rounded-2xl p-3">
+                        <div class="relative cursor-pointer rounded-xl overflow-hidden bg-slate-800 h-48" onclick="openUnlockModal('${v.id}')">
+                            <span class="absolute top-2 right-2 bg-black/75 text-yellow-400 px-2 py-0.5 rounded text-[10px] font-bold">${v.parts || "2 Parts"}</span>
+                            <img src="${thumb}" class="w-full h-full object-cover" onerror="this.src='${DEFAULT_THUMB_URL}'">
+                        </div>
+                        <div class="flex items-center justify-between mt-3">
+                            <p class="text-xs font-medium text-slate-200 flex-1 mr-2">${v.caption || "ভিডিও"}</p>
+                            <button type="button" onclick="openUnlockModal('${v.id}')" class="bg-cyan-500 hover:bg-cyan-600 text-slate-950 font-bold px-3 py-1.5 rounded-lg text-xs">Unlock</button>
+                        </div>
+                    </div>
+                `;
+                box.appendChild(card);
+            });
+        }
+
+        function openUnlockModal(videoId) {
+            currentUnlockedVideoId = String(videoId);
+            document.getElementById("adgram-status").innerText = "";
+            document.getElementById("unlock-modal").classList.remove("hidden");
+        }
+
+        function closeUnlockModal() {
+            document.getElementById("unlock-modal").classList.add("hidden");
+        }
+
+        async function watchAdgramAndUnlock() {
+            const btn = document.getElementById("adgram-unlock-btn");
+            const status = document.getElementById("adgram-status");
+            btn.disabled = true;
+            status.innerText = "অ্যাড লোড হচ্ছে...";
+
+            try {
+                if (adController) {
+                    await adController.show();
+                } else {
+                    status.innerText = "ADGRAM_BLOCK_ID সেট করুন।";
+                    btn.disabled = false;
+                    return;
+                }
+
+                const payload = JSON.stringify({
+                    action: "unlock_video",
+                    video_id: currentUnlockedVideoId,
+                    provider: "adgram",
+                    unlocked: true
+                });
+
+                if (tg && typeof tg.sendData === "function") {
+                    status.innerText = "অ্যাড সম্পন্ন! বটে সিগন্যাল পাঠানো হচ্ছে...";
+                    tg.sendData(payload);
+                    setTimeout(() => { try { tg.close(); } catch (_) {} }, 350);
+                } else {
+                    status.innerText = "Telegram WebApp-এর ভেতর থেকে খুলুন।";
+                    btn.disabled = false;
+                }
+            } catch (e) {
+                status.innerText = "অ্যাড শেষ হয়নি বা বাতিল করা হয়েছে।";
+                btn.disabled = false;
+            }
+        }
+
+        function checkAdminAccess() {
+            const uid = tg && tg.initDataUnsafe && tg.initDataUnsafe.user ? tg.initDataUnsafe.user.id : null;
+            if (uid && !ADMIN_TELEGRAM_IDS.includes(uid)) return;
+            document.getElementById("admin-modal").classList.remove("hidden");
+            document.getElementById("admin-login-box").classList.remove("hidden");
+            document.getElementById("admin-panel-box").classList.add("hidden");
+        }
+
+        function closeAdminModal() { document.getElementById("admin-modal").classList.add("hidden"); }
+
+        async function checkAdminPassword() {
+            if (document.getElementById("admin-pass").value === "17906780Ss") {
+                document.getElementById("admin-login-box").classList.add("hidden");
+                document.getElementById("admin-panel-box").classList.remove("hidden");
+                const res = await fetch(`${API_BASE}/api/bot-stats?t=${Date.now()}`).then(r => r.json()).catch(() => ({}));
+                document.getElementById("stat-total-users").innerText = res.total_users || 0;
+                document.getElementById("stat-live-users").innerText = res.live_users || 0;
+                document.getElementById("stat-total-videos").innerText = res.total_videos || 0;
+                renderAdminVideoList();
+            } else {
+                alert("ভুল পাসওয়ার্ড!");
+            }
+        }
+
+        async function addNewVideo() {
+            const fileId = document.getElementById("inp-videourl").value.trim();
+            if (!fileId) return alert("Video File ID দিন!");
+            const thumb = document.getElementById("inp-thumb").value.trim() || DEFAULT_THUMB_URL;
+            const res = await fetch(`${API_BASE}/api/save-video`, {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({
+                    id: Date.now().toString(),
+                    file_id: fileId,
+                    caption: document.getElementById("inp-caption").value.trim() || "🔥 প্রিমিয়াম ভিডিও!",
+                    thumb_link: thumb,
+                    thumbs: [thumb],
+                    parts: document.getElementById("inp-parts").value.trim() || "2 Parts"
+                })
+            }).then(r => r.json());
+            if (res.status === "success") {
+                alert("ভিডিও সেভ হয়েছে!");
+                await fetchVideosFromBackend(1);
+            }
+        }
+
+        function renderAdminVideoList() {
+            const el = document.getElementById("admin-video-list");
+            el.innerHTML = "";
+            videosData.forEach(v => {
+                const row = document.createElement("div");
+                row.className = "flex items-center justify-between bg-slate-900 p-2 rounded-lg text-[11px]";
+                row.innerHTML = `
+                    <span class="truncate mr-2">${v.caption}</span>
+                    <div class="flex space-x-1 shrink-0">
+                        <button onclick="postVideoToChannel('${v.id}')" class="bg-cyan-600 px-2 py-1 rounded">Post</button>
+                        <button onclick="deleteVideo('${v.id}')" class="bg-red-600 px-2 py-1 rounded">Del</button>
+                    </div>
+                `;
+                el.appendChild(row);
+            });
+        }
+
+        async function postVideoToChannel(videoId) {
+            const channelId = document.getElementById("target-channel-id").value.trim();
+            if (!channelId) return alert("চ্যানেল ID বা @username দিন!");
+            const res = await fetch(`${API_BASE}/api/post-to-channel`, {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ video_id: videoId, channel_id: channelId })
+            }).then(r => r.json());
+            alert(res.message || "Done");
+        }
+
+        async function deleteVideo(id) {
+            await fetch(`${API_BASE}/api/delete-video/${encodeURIComponent(id)}`, { method: "DELETE" });
+            await fetchVideosFromBackend(currentPage);
+        }
+
+        async function sendBroadcast() {
+            const msg = document.getElementById("broadcast-msg").value.trim();
+            if (!msg) return;
+            const res = await fetch(`${API_BASE}/api/broadcast`, {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ message: msg, photo_url: document.getElementById("broadcast-photo").value.trim() })
+            }).then(r => r.json());
+            document.getElementById("broadcast-status").innerText = `Sent: ${res.sent || 0}`;
+        }
+
+        document.getElementById("header-lang-badge").innerText = getActiveLang().toUpperCase();
+        fetchVideosFromBackend(1);
+        setTimeout(hideSplashScreen, 3000);
+    </script>
+</body>
+</html>
