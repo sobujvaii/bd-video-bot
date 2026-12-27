@@ -4,7 +4,7 @@ import time
 import urllib.parse
 import telebot
 from telebot import types
-from flask import Flask, request, jsonify, render_template_string
+from flask import Flask, request, jsonify
 from flask_cors import CORS
 from pymongo import MongoClient
 from datetime import datetime, timedelta
@@ -17,7 +17,10 @@ except Exception:
 app = Flask(__name__)
 CORS(app)
 
-MONGO_URI = os.environ.get("MONGO_URI", "your_mongodb_connection_string_here")
+MONGO_URI = os.environ.get(
+    "MONGO_URI",
+    "mongodb+srv://bdvideo:17906780Ss@cluster0.eawtv2c.mongodb.net/my_video_bot_db?retryWrites=true&w=majority",
+)
 client = MongoClient(MONGO_URI, serverSelectionTimeoutMS=5000, connectTimeoutMS=5000)
 db = client["my_video_bot_db"]
 videos_collection = db["videos"]
@@ -26,11 +29,9 @@ broadcast_logs_collection = db["broadcast_logs"]
 channel_settings_collection = db["channel_settings"]
 
 DEFAULT_THUMB_URL = "https://files.catbox.moe/ltjvrt.png"
-BOT_USERNAME = os.environ.get("BOT_USERNAME", "bd_video_new_bot")
-WEB_APP_URL = os.environ.get("WEB_APP_URL", "https://bd-video-bot.onrender.com").rstrip("/")
-DEFAULT_CHANNEL_INPUT = os.environ.get("CHANNEL_ID", "@bd_video_new_bot")
+BOT_USERNAME = os.environ.get("BOT_USERNAME", "bd_video_new_bot").lstrip("@")
+WEB_APP_URL = os.environ.get("WEB_APP_URL", "https://sobujvaii.github.io/bd-video-bot/")
 ADMIN_TELEGRAM_IDS = [8326665891, 8518594452]
-ADSGRAM_BLOCK_ID = os.environ.get("ADSGRAM_BLOCK_ID", "YOUR_ADSGRAM_BLOCK_ID")
 
 SUPPORTED_LANGS = {
     "bn": "🇧🇩 বাংলা",
@@ -43,7 +44,7 @@ DEFAULT_LANG = "bn"
 UI_TEXT = {
     "bn": {
         "choose_lang": "🌐 স্বাগতম! অনুগ্রহ করে আপনার পছন্দের ভাষা সিলেক্ট করুন:\n\nআপনি যে ভাষা সিলেক্ট করবেন, বটের সমস্ত লেখা ও ভিডিওর ক্যাপশন সেই ভাষায় থাকবে।",
-        "lang_saved": "✅ আপনার ভাষা <b>বাংলা</b> হিসেবে সেভ করা হয়েছে।",
+        "lang_saved": "✅ আপনার ভাষা **বাংলা** হিসেবে সেভ করা হয়েছে।",
         "welcome": (
             "🔥 স্বাগতম প্রিমিয়াম এক্সক্লুসিভ জোনে! 🔥\n\n"
             "🤫 আপনার কাঙ্ক্ষিত ভিডিওগুলোর আনলিমিটেড অ্যাক্সেস এখন আপনার হাতের মুঠোয়!\n\n"
@@ -62,7 +63,7 @@ UI_TEXT = {
     },
     "en": {
         "choose_lang": "🌐 Welcome! Please select your preferred language:\n\nAll bot messages, buttons, and video captions will stay in the language you choose.",
-        "lang_saved": "✅ Your language has been set to <b>English</b>.",
+        "lang_saved": "✅ Your language has been set to **English**.",
         "welcome": (
             "🔥 Welcome to the Premium Exclusive Zone! 🔥\n\n"
             "🤫 Unlimited access to your desired videos is now right at your fingertips!\n\n"
@@ -81,7 +82,7 @@ UI_TEXT = {
     },
     "ru": {
         "choose_lang": "🌐 Добро пожаловать! Выберите предпочитаемый язык:\n\nВсе сообщения, кнопки и подписи к видео в боте будут на выбранном вами языке.",
-        "lang_saved": "✅ Язык изменён на <b>Русский</b>.",
+        "lang_saved": "✅ Язык изменён на **Русский**.",
         "welcome": (
             "🔥 Добро пожаловать в премиум-зону! 🔥\n\n"
             "🤫 Неограниченный доступ к нужным видео теперь всегда под рукой!\n\n"
@@ -100,7 +101,7 @@ UI_TEXT = {
     },
     "ko": {
         "choose_lang": "🌐 환영합니다! 선호하는 언어를 선택해 주세요:\n\n선택한 언어로 봇의 모든 안내와 영상 캡션이 동일하게 표시됩니다.",
-        "lang_saved": "✅ 언어가 <b>한국어</b>로 설정되었습니다.",
+        "lang_saved": "✅ 언어가 **한국어**로 설정되었습니다.",
         "welcome": (
             "🔥 프리미엄 전용 공간에 오신 것을 환영합니다! 🔥\n\n"
             "🤫 원하는 영상들을 이제 언제든 제한 없이 만나보세요!\n\n"
@@ -124,8 +125,6 @@ _IMAGE_URL_CACHE = {}
 _BROADCAST_LOCK = threading.Lock()
 _ACTIVE_BROADCAST_KEYS = set()
 
-MINI_APP_HTML_PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)), "index.html")
-
 
 def get_lang(lang_code):
     return lang_code if lang_code in SUPPORTED_LANGS else DEFAULT_LANG
@@ -133,7 +132,7 @@ def get_lang(lang_code):
 
 def tr(lang_code, key, **kwargs):
     lang = get_lang(lang_code)
-    text = UI_TEXT.get(lang, UI_TEXT[DEFAULT_LANG]).get(key, "")
+    text = UI_TEXT.get(lang, UI_TEXT[DEFAULT_LANG]).get(key, UI_TEXT[DEFAULT_LANG].get(key, ""))
     return text.format(**kwargs) if kwargs else text
 
 
@@ -295,15 +294,18 @@ def prepare_and_verify_chat(raw_target):
         candidates.append(int(f"-100{normalized}"))
     elif isinstance(normalized, str) and normalized.isdigit():
         num = int(normalized)
-        candidates.extend([num, int(f"-100{num}")])
+        candidates.append(num)
+        candidates.append(int(f"-100{num}"))
 
     last_err = None
     for cand in candidates:
         try:
             chat_obj = bot.get_chat(cand)
-            return getattr(chat_obj, "id", cand), chat_obj
+            resolved_id = getattr(chat_obj, "id", cand)
+            return resolved_id, chat_obj
         except Exception as err:
             last_err = err
+            continue
 
     raise last_err if last_err else RuntimeError("Chat not found")
 
@@ -320,7 +322,7 @@ def build_language_keyboard():
 
 def build_main_menu_keyboard(lang_code):
     lang = get_lang(lang_code)
-    web_app_url_with_lang = f"{WEB_APP_URL}/?lang={lang}"
+    web_app_url_with_lang = f"{WEB_APP_URL}?lang={lang}"
     markup = types.InlineKeyboardMarkup(row_width=1)
     markup.add(types.InlineKeyboardButton(tr(lang, "watch_web_app"), web_app=types.WebAppInfo(url=web_app_url_with_lang)))
     markup.add(types.InlineKeyboardButton(tr(lang, "change_lang"), callback_data="change_lang_menu"))
@@ -370,10 +372,15 @@ def _run_unique_broadcast(broadcast_text, photo_input, broadcast_id):
 
         sent_count = 0
         failed_count = 0
+        already_delivered_uids = set()
+
         markup = types.InlineKeyboardMarkup()
         markup.add(types.InlineKeyboardButton("🎬 Open Video / Watch Now", web_app=types.WebAppInfo(url=WEB_APP_URL)))
 
         for uid in unique_user_ids:
+            if uid in already_delivered_uids:
+                continue
+            already_delivered_uids.add(uid)
             try:
                 _send_single_notice_to_user(uid, broadcast_text, photo_input, markup)
                 sent_count += 1
@@ -399,35 +406,33 @@ def _run_unique_broadcast(broadcast_text, photo_input, broadcast_id):
             _ACTIVE_BROADCAST_KEYS.discard(dedup_key)
 
 
-@app.route("/")
+@app.route('/')
 def home():
-    if os.path.exists(MINI_APP_HTML_PATH):
-        with open(MINI_APP_HTML_PATH, "r", encoding="utf-8") as f:
-            html_content = f.read()
-        html_content = html_content.replace("__BOT_USERNAME__", BOT_USERNAME)
-        html_content = html_content.replace("__API_BASE__", WEB_APP_URL)
-        html_content = html_content.replace("__ADSGRAM_BLOCK_ID__", ADSGRAM_BLOCK_ID)
-        return render_template_string(html_content)
-    return "BD Video Bot API is running!", 200
+    return "Bot and MongoDB API are running and alive!"
 
 
-@app.route("/api/bot-stats", methods=["GET"])
+@app.route('/api/bot-stats', methods=['GET'])
 def bot_stats():
     try:
         total_users = len(users_collection.distinct("user_id"))
         total_videos = videos_collection.count_documents({})
         ten_minutes_ago = datetime.utcnow() - timedelta(minutes=10)
         live_users = len(users_collection.distinct("user_id", {"last_active": {"$gte": ten_minutes_ago}}))
-        return jsonify({"total_users": total_users, "live_users": live_users, "total_videos": total_videos}), 200
+
+        res = jsonify({"total_users": total_users, "live_users": live_users, "total_videos": total_videos})
+        res.headers.add("Access-Control-Allow-Origin", "*")
+        return res, 200
     except Exception:
-        return jsonify({"total_users": 0, "live_users": 0, "total_videos": 0}), 200
+        res = jsonify({"total_users": 0, "live_users": 0, "total_videos": 0})
+        res.headers.add("Access-Control-Allow-Origin", "*")
+        return res, 200
 
 
-@app.route("/api/get-videos", methods=["GET"])
+@app.route('/api/get-videos', methods=['GET'])
 def get_videos():
     try:
-        page = int(request.args.get("page", 1))
-        req_lang = get_lang(request.args.get("lang", "bn"))
+        page = int(request.args.get('page', 1))
+        req_lang = get_lang(request.args.get('lang', 'bn'))
         per_page = 20
 
         all_videos = list(videos_collection.find({}, {"_id": 0}).sort("_id", -1))
@@ -442,38 +447,60 @@ def get_videos():
             v_copy["caption"] = get_localized_video_caption(v_copy, req_lang)
             current_videos_list.append(v_copy)
 
-        return jsonify({
+        res = jsonify({
             "videos": current_videos_list,
             "current_page": page,
             "total_pages": total_pages,
             "total_videos": total_videos,
             "lang": req_lang,
-        }), 200
+        })
+        res.headers.add("Access-Control-Allow-Origin", "*")
+        return res, 200
     except Exception:
-        return jsonify({"videos": [], "current_page": 1, "total_pages": 1, "total_videos": 0}), 200
+        res = jsonify({"videos": [], "current_page": 1, "total_pages": 1, "total_videos": 0})
+        res.headers.add("Access-Control-Allow-Origin", "*")
+        return res, 200
 
 
-@app.route("/api/set-user-lang", methods=["POST", "OPTIONS"])
+@app.route('/api/set-user-lang', methods=['POST', 'OPTIONS'])
 def api_set_user_lang():
-    if request.method == "OPTIONS":
-        return jsonify({"status": "OK"}), 200
+    if request.method == 'OPTIONS':
+        response = jsonify({'status': 'OK'})
+        response.headers.add("Access-Control-Allow-Origin", "*")
+        response.headers.add("Access-Control-Allow-Headers", "Content-Type")
+        response.headers.add("Access-Control-Allow-Methods", "POST")
+        return response
+
     try:
         req_data = request.get_json(silent=True) or {}
         raw_user_id = req_data.get("user_id")
         lang_code = str(req_data.get("lang") or "").strip().lower()
+
         if not raw_user_id or lang_code not in SUPPORTED_LANGS:
-            return jsonify({"status": "error", "message": "Valid user_id and lang are required"}), 400
+            res = jsonify({"status": "error", "message": "Valid user_id and lang are required"})
+            res.headers.add("Access-Control-Allow-Origin", "*")
+            return res, 400
+
         user_id = int(raw_user_id)
         saved_lang = set_user_lang(user_id, lang_code)
-        return jsonify({"status": "success", "user_id": user_id, "lang": saved_lang}), 200
+        res = jsonify({"status": "success", "user_id": user_id, "lang": saved_lang})
+        res.headers.add("Access-Control-Allow-Origin", "*")
+        return res, 200
     except Exception as e:
-        return jsonify({"status": "error", "message": str(e)}), 500
+        res = jsonify({"status": "error", "message": str(e)})
+        res.headers.add("Access-Control-Allow-Origin", "*")
+        return res, 500
 
 
-@app.route("/api/save-video", methods=["POST", "OPTIONS"])
+@app.route('/api/save-video', methods=['POST', 'OPTIONS'])
 def save_video():
-    if request.method == "OPTIONS":
-        return jsonify({"status": "OK"}), 200
+    if request.method == 'OPTIONS':
+        response = jsonify({'status': 'OK'})
+        response.headers.add("Access-Control-Allow-Origin", "*")
+        response.headers.add("Access-Control-Allow-Headers", "Content-Type")
+        response.headers.add("Access-Control-Allow-Methods", "POST, DELETE")
+        return response
+
     try:
         req_data = request.get_json(silent=True) or {}
         video_id = str(req_data.get("id") or int(time.time() * 1000)).strip()
@@ -481,10 +508,13 @@ def save_video():
         caption = str(req_data.get("caption") or "🔥 প্রিমিয়াম ভিডিও!").strip()
         ad_link = str(req_data.get("ad_link") or "").strip()
         thumbs_list = _extract_thumbs_list(req_data)
+        thumb_link = thumbs_list[0]
         parts = str(req_data.get("parts") or "2 Parts").strip()
 
         if not file_id:
-            return jsonify({"status": "error", "message": "Telegram Video File ID দিন!"}), 400
+            res = jsonify({"status": "error", "message": "Telegram Video File ID দিন!"})
+            res.headers.add("Access-Control-Allow-Origin", "*")
+            return res, 400
 
         video_doc = {
             "id": video_id,
@@ -492,54 +522,89 @@ def save_video():
             "video_file_id": file_id,
             "caption": caption,
             "ad_link": ad_link,
-            "thumb_link": thumbs_list[0],
+            "thumb_link": thumb_link,
             "thumbs": thumbs_list,
             "parts": parts,
             "created_at": datetime.utcnow(),
         }
         videos_collection.update_one({"id": video_id}, {"$set": video_doc}, upsert=True)
-        return jsonify({"status": "success", "id": video_id, "message": "Video saved to MongoDB successfully!"}), 200
+
+        res = jsonify({"status": "success", "id": video_id, "message": "Video saved to MongoDB successfully!"})
+        res.headers.add("Access-Control-Allow-Origin", "*")
+        return res, 200
     except Exception as e:
-        return jsonify({"status": "error", "message": f"DB Save Error: {str(e)}"}), 500
+        res = jsonify({"status": "error", "message": f"DB Save Error: {str(e)}"})
+        res.headers.add("Access-Control-Allow-Origin", "*")
+        return res, 500
 
 
-@app.route("/api/delete-video/<path:video_id>", methods=["DELETE", "OPTIONS"])
+@app.route('/api/delete-video/<path:video_id>', methods=['DELETE', 'OPTIONS'])
 def delete_video(video_id):
-    if request.method == "OPTIONS":
-        return jsonify({"status": "OK"}), 200
+    if request.method == 'OPTIONS':
+        response = jsonify({'status': 'OK'})
+        response.headers.add("Access-Control-Allow-Origin", "*")
+        response.headers.add("Access-Control-Allow-Headers", "Content-Type")
+        response.headers.add("Access-Control-Allow-Methods", "DELETE, OPTIONS")
+        return response
+
     try:
         clean_id = urllib.parse.unquote(str(video_id or "")).strip()
         result = videos_collection.delete_one({"id": clean_id})
         if result.deleted_count == 0 and clean_id.isdigit():
             result = videos_collection.delete_one({"id": int(clean_id)})
-        if result.deleted_count > 0:
-            return jsonify({"status": "success", "message": "Video deleted successfully!"}), 200
-        return jsonify({"status": "error", "message": "Video not found!"}), 200
+
+        res = jsonify(
+            {"status": "success", "message": "Video deleted successfully!"}
+            if result.deleted_count > 0
+            else {"status": "error", "message": "Video not found!"}
+        )
+        res.headers.add("Access-Control-Allow-Origin", "*")
+        return res, 200
     except Exception as e:
-        return jsonify({"status": "error", "message": str(e)}), 500
+        res = jsonify({"status": "error", "message": str(e)})
+        res.headers.add("Access-Control-Allow-Origin", "*")
+        return res, 500
 
 
-@app.route("/api/broadcast", methods=["POST", "OPTIONS"])
+@app.route('/api/broadcast', methods=['POST', 'OPTIONS'])
 def broadcast_api():
-    if request.method == "OPTIONS":
-        return jsonify({"status": "OK"}), 200
+    if request.method == 'OPTIONS':
+        response = jsonify({'status': 'OK'})
+        response.headers.add("Access-Control-Allow-Origin", "*")
+        response.headers.add("Access-Control-Allow-Headers", "Content-Type")
+        response.headers.add("Access-Control-Allow-Methods", "POST")
+        return response
+
     try:
         req_data = request.get_json(silent=True) or {}
         broadcast_text = str(req_data.get("message") or "").strip()
         photo_input = str(req_data.get("photo_url") or "").strip()
         broadcast_id = str(req_data.get("broadcast_id") or f"api_{int(time.time() * 1000)}").strip()
+
         if not broadcast_text:
-            return jsonify({"status": "error", "message": "Message is required!"}), 400
+            res = jsonify({"status": "error", "message": "Message is required!"})
+            res.headers.add("Access-Control-Allow-Origin", "*")
+            return res, 400
+
         sent_count, failed_count = _run_unique_broadcast(broadcast_text, photo_input, broadcast_id)
-        return jsonify({"status": "success", "sent": sent_count, "failed": failed_count, "broadcast_id": broadcast_id}), 200
+        res = jsonify({"status": "success", "sent": sent_count, "failed": failed_count, "broadcast_id": broadcast_id})
+        res.headers.add("Access-Control-Allow-Origin", "*")
+        return res, 200
     except Exception as e:
-        return jsonify({"status": "error", "message": str(e)}), 500
+        res = jsonify({"status": "error", "message": str(e)})
+        res.headers.add("Access-Control-Allow-Origin", "*")
+        return res, 500
 
 
-@app.route("/api/post-to-channel", methods=["POST", "OPTIONS"])
+@app.route('/api/post-to-channel', methods=['POST', 'OPTIONS'])
 def post_to_channel():
-    if request.method == "OPTIONS":
-        return jsonify({"status": "OK"}), 200
+    if request.method == 'OPTIONS':
+        response = jsonify({'status': 'OK'})
+        response.headers.add("Access-Control-Allow-Origin", "*")
+        response.headers.add("Access-Control-Allow-Headers", "Content-Type")
+        response.headers.add("Access-Control-Allow-Methods", "POST")
+        return response
+
     target_chat = ""
     try:
         req_data = request.get_json(silent=True) or {}
@@ -549,13 +614,16 @@ def post_to_channel():
             req_data.get("channel_id")
             or req_data.get("chat_id")
             or saved_cfg.get("chat_id")
-            or DEFAULT_CHANNEL_INPUT
+            or os.environ.get("CHANNEL_ID")
+            or ""
         )
         custom_caption = str(req_data.get("caption") or "").strip()
         custom_photo = normalize_url_or_id(req_data.get("photo_url") or "")
 
         if not video_id:
-            return jsonify({"status": "error", "message": "Video ID is required!"}), 400
+            res = jsonify({"status": "error", "message": "Video ID is required!"})
+            res.headers.add("Access-Control-Allow-Origin", "*")
+            return res, 400
 
         resolved_chat_id, chat_obj = prepare_and_verify_chat(raw_target)
         target_chat = str(resolved_chat_id)
@@ -605,50 +673,101 @@ def post_to_channel():
             types.InlineKeyboardButton("📤 Share", url=share_url),
         )
 
-        photo_sent = False
-        for p_src in candidate_photos:
+        posted_with_media = False
+        if len(candidate_photos) > 1:
             try:
-                bot.send_photo(resolved_chat_id, photo=p_src, caption=caption, reply_markup=markup)
-                photo_sent = True
-                break
-            except Exception as photo_err:
-                err_low = str(photo_err).lower()
-                if "chat not found" in err_low or "forbidden" in err_low or "not enough rights" in err_low:
+                media_group = [
+                    types.InputMediaPhoto(media=p, caption=caption if idx == 0 else "")
+                    for idx, p in enumerate(candidate_photos[:5])
+                ]
+                bot.send_media_group(resolved_chat_id, media_group)
+                bot.send_message(resolved_chat_id, f"👇 {caption}", reply_markup=markup)
+                posted_with_media = True
+            except Exception as media_err:
+                if "chat not found" in str(media_err).lower() or "forbidden" in str(media_err).lower():
                     raise
-                continue
+                print(f"Media group post fallback: {media_err}")
 
-        if not photo_sent:
-            bot.send_message(resolved_chat_id, f"{caption}\n\n🔗 {deep_link}", reply_markup=markup)
+        if not posted_with_media:
+            photo_sent = False
+            for p_src in candidate_photos:
+                try:
+                    bot.send_photo(resolved_chat_id, photo=p_src, caption=caption, reply_markup=markup)
+                    photo_sent = True
+                    break
+                except Exception as photo_err:
+                    err_low = str(photo_err).lower()
+                    if "chat not found" in err_low or "forbidden" in err_low or "not enough rights" in err_low:
+                        raise
+                    print(f"Single photo post fallback ({p_src}): {photo_err}")
+                    continue
 
-        return jsonify({"status": "success", "message": f"{target_chat}-এ পোস্ট পাঠানো হয়েছে!", "chat_id": resolved_chat_id, "deep_link": deep_link}), 200
+            if not photo_sent:
+                bot.send_message(resolved_chat_id, f"{caption}\n\n🔗 {deep_link}", reply_markup=markup)
+
+        res = jsonify({
+            "status": "success",
+            "message": f"{target_chat}-এ পোস্ট পাঠানো হয়েছে!",
+            "chat_id": resolved_chat_id,
+            "deep_link": deep_link,
+        })
+        res.headers.add("Access-Control-Allow-Origin", "*")
+        return res, 200
     except Exception as e:
-        return jsonify({"status": "error", "message": str(e)}), 500
+        err_text = str(e)
+        err_low = err_text.lower()
+        if "chat not found" in err_low or "chat_id is empty" in err_low:
+            friendly_msg = (
+                f"Chat not found ({target_chat or 'unknown'}): নিশ্চিত করুন বট (@{BOT_USERNAME}) ওই চ্যানেল বা গ্রুপে "
+                f"অ্যাডমিন হিসেবে যুক্ত আছে এবং সঠিক @username, t.me লিংক অথবা -100... Chat ID দিয়েছেন।"
+            )
+        elif "forbidden" in err_low or "not enough rights" in err_low or "have no rights" in err_low or "kicked" in err_low:
+            friendly_msg = (
+                f"Permission denied ({target_chat or 'unknown'}): চ্যানেল বা গ্রুপে বট (@{BOT_USERNAME})-কে "
+                f"অ্যাডমিন করে মেসেজ পোস্ট করার অনুমতি দিন।"
+            )
+        else:
+            friendly_msg = err_text
+        res = jsonify({"status": "error", "message": friendly_msg})
+        res.headers.add("Access-Control-Allow-Origin", "*")
+        return res, 500
 
 
-@app.route("/api/get-image/<path:file_id>", methods=["GET"])
+@app.route('/api/get-image/<path:file_id>', methods=['GET'])
 def get_telegram_image(file_id):
     clean_fid = normalize_url_or_id(urllib.parse.unquote(str(file_id or "")).strip())
-    if not clean_fid:
-        return jsonify({"status": "success", "url": DEFAULT_THUMB_URL}), 200
-    if clean_fid.startswith("http://") or clean_fid.startswith("https://"):
-        return jsonify({"status": "success", "url": clean_fid}), 200
+    if not clean_fid or clean_fid.startswith("http://") or clean_fid.startswith("https://"):
+        res = jsonify({"status": "success", "url": clean_fid or DEFAULT_THUMB_URL})
+        res.headers.add("Access-Control-Allow-Origin", "*")
+        return res, 200
+
     if clean_fid in _IMAGE_URL_CACHE:
-        return jsonify({"status": "success", "url": _IMAGE_URL_CACHE[clean_fid]}), 200
+        res = jsonify({"status": "success", "url": _IMAGE_URL_CACHE[clean_fid]})
+        res.headers.add("Access-Control-Allow-Origin", "*")
+        return res, 200
+
     try:
         file_info = bot.get_file(clean_fid)
         if file_info and getattr(file_info, "file_path", None):
             file_url = f"https://api.telegram.org/file/bot{BOT_TOKEN}/{file_info.file_path}"
             _IMAGE_URL_CACHE[clean_fid] = file_url
-            return jsonify({"status": "success", "url": file_url}), 200
+            res = jsonify({"status": "success", "url": file_url})
+            res.headers.add("Access-Control-Allow-Origin", "*")
+            return res, 200
     except Exception as e:
         print(f"get_telegram_image error for {clean_fid}: {e}")
-    return jsonify({"status": "success", "url": DEFAULT_THUMB_URL}), 200
+
+    res = jsonify({"status": "success", "url": DEFAULT_THUMB_URL})
+    res.headers.add("Access-Control-Allow-Origin", "*")
+    return res, 200
 
 
-BOT_TOKEN = os.environ.get("BOT_TOKEN", "")
-if not BOT_TOKEN:
-    raise RuntimeError("BOT_TOKEN environment variable is missing!")
+def run_web():
+    port = int(os.environ.get("PORT", 10000))
+    app.run(host="0.0.0.0", port=port)
 
+
+BOT_TOKEN = os.environ.get("BOT_TOKEN", "9154423566:AAED6x11f3xqkqQTxrMFxafVGq4Gg7IcEWk")
 bot = telebot.TeleBot(BOT_TOKEN, threaded=True, num_threads=16)
 
 
@@ -659,6 +778,7 @@ def deliver_video_to_user(chat_id, user_lang, vid_key):
         or videos_collection.find_one({"video_file_id": vid_key})
         or videos_collection.find_one({"file_id": vid_key})
     )
+
     if not v_data:
         bot.send_message(chat_id, tr(lang, "not_found"))
         return
@@ -666,9 +786,8 @@ def deliver_video_to_user(chat_id, user_lang, vid_key):
     localized_caption = get_localized_video_caption(v_data, lang)
     full_caption = f"{localized_caption}\n\n{tr(lang, 'auto_delete_note')}"
 
-    ad_url = v_data.get("ad_link") or f"https://t.me/{BOT_USERNAME}"
     markup = types.InlineKeyboardMarkup()
-    markup.row(types.InlineKeyboardButton(tr(lang, "watch_full_ad"), url=ad_url))
+    markup.row(types.InlineKeyboardButton(tr(lang, "watch_full_ad"), url=v_data.get("ad_link", "https://t.me/")))
     markup.row(types.InlineKeyboardButton(tr(lang, "main_channel"), callback_data="main_channel_info"))
 
     try:
@@ -687,7 +806,7 @@ def deliver_video_to_user(chat_id, user_lang, vid_key):
         bot.send_message(chat_id, tr(lang, "send_err", err=str(e)))
 
 
-@bot.message_handler(commands=["start"])
+@bot.message_handler(commands=['start'])
 def send_welcome(message):
     user_id = message.from_user.id
     command_args = message.text.split()
@@ -749,21 +868,19 @@ def callback_set_lang(call):
         except Exception:
             pending_vid_key = None
 
-    bot.answer_callback_query(call.id, tr(saved_lang, "lang_saved"), parse_mode="HTML")
+    bot.answer_callback_query(call.id, tr(saved_lang, "lang_saved"))
 
     try:
         bot.edit_message_text(
             f"{tr(saved_lang, 'lang_saved')}\n\n{tr(saved_lang, 'welcome')}",
             chat_id=call.message.chat.id,
             message_id=call.message.message_id,
-            parse_mode="HTML",
             reply_markup=build_main_menu_keyboard(saved_lang),
         )
     except Exception:
         bot.send_message(
             call.message.chat.id,
             f"{tr(saved_lang, 'lang_saved')}\n\n{tr(saved_lang, 'welcome')}",
-            parse_mode="HTML",
             reply_markup=build_main_menu_keyboard(saved_lang),
         )
 
@@ -771,18 +888,26 @@ def callback_set_lang(call):
         deliver_video_to_user(call.message.chat.id, saved_lang, pending_vid_key)
 
 
-@bot.message_handler(commands=["broadcast"])
+@bot.message_handler(commands=['broadcast'])
 def broadcast_message(message):
-    if message.from_user.id not in ADMIN_TELEGRAM_IDS:
+    user_id = message.from_user.id
+    if user_id not in ADMIN_TELEGRAM_IDS:
         bot.reply_to(message, "⚠️ আপনার ব্রডকাস্ট করার অনুমতি নেই!")
         return
+
     text_parts = message.text.split(maxsplit=1)
-    if len(text_parts) < 2 or not text_parts[1].strip():
-        bot.reply_to(message, "⚠️ `/broadcast আপনার ঘোষণা` লিখুন।", parse_mode="Markdown")
+    if len(text_parts) < 2:
+        bot.reply_to(message, "⚠️ সঠিক নিয়মে দিন। যেমন:\n`/broadcast আপনার ঘোষণা এখানে লিখুন`", parse_mode="Markdown")
         return
+
+    broadcast_text = str(text_parts[1] or "").strip()
+    if not broadcast_text:
+        bot.reply_to(message, "⚠️ ঘোষণার লেখা খালি রাখা যাবে না!")
+        return
+
     cmd_broadcast_id = f"cmd_{message.chat.id}_{message.message_id}"
-    sent_count, failed_count = _run_unique_broadcast(text_parts[1].strip(), "", cmd_broadcast_id)
-    bot.reply_to(message, f"✅ ব্রডকাস্ট সম্পন্ন!\nসফল: {sent_count} জন\nব্যর্থ: {failed_count} জন")
+    sent_count, failed_count = _run_unique_broadcast(broadcast_text, "", cmd_broadcast_id)
+    bot.reply_to(message, f"✅ ব্রডকাস্ট সম্পন্ন হয়েছে!\n\nসফলভাবে গেছে: {sent_count} জন\nব্যর্থ হয়েছে: {failed_count} জন")
 
 
 @bot.callback_query_handler(func=lambda call: call.data == "main_channel_info")
@@ -791,25 +916,27 @@ def callback_main_channel(call):
     bot.answer_callback_query(call.id, tr(user_lang, "channel_alert"), show_alert=True)
 
 
-@bot.message_handler(content_types=["video", "document", "photo"])
+@bot.message_handler(content_types=['video', 'document', 'photo'])
 def get_file_id(message):
     try:
-        file_id, file_type_name = None, "ফাইল"
+        file_id = None
+        file_type_name = "ফাইল"
         if message.video:
-            file_id, file_type_name = message.video.file_id, "ভিডিওর"
-        elif message.document and "video" in (message.document.mime_type or ""):
-            file_id, file_type_name = message.document.file_id, "ভিডিওর"
+            file_id = message.video.file_id
+            file_type_name = "ভিডিওর"
+        elif message.document and 'video' in message.document.mime_type:
+            file_id = message.document.file_id
+            file_type_name = "ভিডিওর"
         elif message.photo:
-            file_id, file_type_name = message.photo[-1].file_id, "ছবির (Thumbnail)"
+            file_id = message.photo[-1].file_id
+            file_type_name = "ছবির (Thumbnail)"
+
         if file_id:
-            bot.reply_to(message, f"✅ এই {file_type_name} File ID:\n\n`{file_id}`", parse_mode="Markdown")
+            bot.reply_to(message, f"✅ এই {file_type_name} File ID হলো:\n\n`{file_id}`", parse_mode="Markdown")
+        else:
+            bot.reply_to(message, "⚠️ ফাইল আইডি সংগ্রহ করা যায়নি। দয়া করে সরাসরি সেন্ড করুন!")
     except Exception as e:
-        bot.reply_to(message, f"⚠️ সমস্যা হয়েছে: {str(e)}")
-
-
-def run_web():
-    port = int(os.environ.get("PORT", 10000))
-    app.run(host="0.0.0.0", port=port)
+        bot.reply_to(message, f"⚠️ ফাইল আইডি পেতে সমস্যা হয়েছে: {str(e)}")
 
 
 def run_bot():
@@ -823,5 +950,6 @@ def run_bot():
 
 
 if __name__ == "__main__":
-    threading.Thread(target=run_web, daemon=True).start()
+    web_thread = threading.Thread(target=run_web, daemon=True)
+    web_thread.start()
     run_bot()
