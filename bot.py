@@ -46,7 +46,7 @@ UI_TEXT = {
         "choose_lang": "🌐 স্বাগতম! অনুগ্রহ করে আপনার পছন্দের ভাষা সিলেক্ট করুন:\n\nআপনি যে ভাষা সিলেক্ট করবেন, বটের সমস্ত লেখা ও ভিডিওর ক্যাপশন সেই ভাষায় থাকবে।",
         "lang_saved": "✅ আপনার ভাষা **বাংলা** হিসেবে সেভ করা হয়েছে।",
         "welcome": (
-            "🔥 স্বাগতম প্রিমিয়াম এক্সক্লুসিভ জোনে! 🔥\n\n"
+            "🔥 স্বাগতম BD Video New Bot প্রিমিয়াম জোনে! 🔥\n\n"
             "🤫 আপনার কাঙ্ক্ষিত ভিডিওগুলোর আনলিমিটেড অ্যাক্সেস এখন আপনার হাতের মুঠোয়!\n\n"
             "👇 দেরি না করে নিচের মেনু থেকে অ্যাপটি ওপেন করুন! 👇"
         ),
@@ -65,7 +65,7 @@ UI_TEXT = {
         "choose_lang": "🌐 Welcome! Please select your preferred language:\n\nAll bot messages, buttons, and video captions will stay in the language you choose.",
         "lang_saved": "✅ Your language has been set to **English**.",
         "welcome": (
-            "🔥 Welcome to the Premium Exclusive Zone! 🔥\n\n"
+            "🔥 Welcome to BD Video New Bot Premium Zone! 🔥\n\n"
             "🤫 Unlimited access to your desired videos is now right at your fingertips!\n\n"
             "👇 Open the app from the menu below without delay! 👇"
         ),
@@ -84,7 +84,7 @@ UI_TEXT = {
         "choose_lang": "🌐 Добро пожаловать! Выберите предпочитаемый язык:\n\nВсе сообщения, кнопки и подписи к видео в боте будут на выбранном вами языке.",
         "lang_saved": "✅ Язык изменён на **Русский**.",
         "welcome": (
-            "🔥 Добро пожаловать в премиум-зону! 🔥\n\n"
+            "🔥 Добро пожаловать в премиум-зону BD Video New Bot! 🔥\n\n"
             "🤫 Неограниченный доступ к нужным видео теперь всегда под рукой!\n\n"
             "👇 Откройте приложение через меню ниже! 👇"
         ),
@@ -103,7 +103,7 @@ UI_TEXT = {
         "choose_lang": "🌐 환영합니다! 선호하는 언어를 선택해 주세요:\n\n선택한 언어로 봇의 모든 안내와 영상 캡션이 동일하게 표시됩니다.",
         "lang_saved": "✅ 언어가 **한국어**로 설정되었습니다.",
         "welcome": (
-            "🔥 프리미엄 전용 공간에 오신 것을 환영합니다! 🔥\n\n"
+            "🔥 BD Video New Bot 프리미엄 공간에 오신 것을 환영합니다! 🔥\n\n"
             "🤫 원하는 영상들을 이제 언제든 제한 없이 만나보세요!\n\n"
             "👇 아래 메뉴에서 앱을 바로 열어보세요! 👇"
         ),
@@ -408,7 +408,7 @@ def _run_unique_broadcast(broadcast_text, photo_input, broadcast_id):
 
 @app.route('/')
 def home():
-    return "Bot and MongoDB API are running and alive!"
+    return "BD Video New Bot and MongoDB API are running and alive!"
 
 
 @app.route('/api/bot-stats', methods=['GET'])
@@ -940,7 +940,7 @@ def get_file_id(message):
 
 
 def run_bot():
-    print("Bot is running with MongoDB...")
+    print("BD Video New Bot is running with MongoDB...")
     while True:
         try:
             bot.infinity_polling(skip_pending=True, timeout=30, long_polling_timeout=20)
