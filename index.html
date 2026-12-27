@@ -3,10 +3,9 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>BD Video Bot Hub</title>
+    <title>BD Video New Bot Hub</title>
     <script src="https://cdn.tailwindcss.com"></script>
     <script src="https://telegram.org/js/telegram-web-app.js"></script>
-    <script src="https://sad.adsgram.ai/js/sad.min.js"></script>
     <style>
         .rainbow-border {
             background: linear-gradient(60deg, #f7931a, #ff007f, #7928ca, #00dfd8);
@@ -15,7 +14,10 @@
         }
         #splash-screen {
             position: fixed;
-            inset: 0;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
             background-color: #0f172a;
             display: flex;
             flex-direction: column;
@@ -30,7 +32,7 @@
 
     <div id="splash-screen">
         <img src="https://files.catbox.moe/ltjvrt.png" class="w-24 h-24 rounded-full object-cover border-2 border-orange-500 shadow-2xl animate-pulse">
-        <h2 class="text-orange-500 font-bold text-lg mt-3">BD Video Bot Hub</h2>
+        <h2 class="text-orange-500 font-bold text-lg mt-3">BD Video New Bot Hub</h2>
         <p id="splash-loading-text" class="text-xs text-slate-400 mt-1">লোড হচ্ছে, একটু অপেক্ষা করুন...</p>
     </div>
 
@@ -50,16 +52,30 @@
     </div>
 
     <header class="flex items-center justify-between px-4 py-3 bg-[#1e293b] border-b border-slate-800 sticky top-0 z-50">
-        <span class="text-orange-500 font-bold text-lg">🔥 BD Video Bot Hub</span>
         <div class="flex items-center space-x-2">
-            <button type="button" onclick="openLanguagePopup(true)" class="bg-slate-700 hover:bg-slate-600 px-2.5 h-8 rounded-lg text-slate-200 transition flex items-center justify-center text-xs font-semibold">
-                🌐 <span id="header-lang-badge" class="ml-1">BN</span>
-            </button>
-            <button type="button" onclick="checkAdminAccess()" class="bg-slate-700 hover:bg-slate-600 w-8 h-8 rounded-lg text-slate-200 transition flex items-center justify-center text-sm">⚙️</button>
+            <span class="text-orange-500 font-bold text-lg">🔥 BD Video New Bot</span>
+        </div>
+        <div class="flex items-center space-x-2">
+            <button type="button" onclick="openLanguagePopup(true)" title="Language" class="bg-slate-700 hover:bg-slate-600 px-2.5 h-8 rounded-lg text-slate-200 transition flex items-center justify-center text-xs font-semibold">🌐 <span id="header-lang-badge" class="ml-1">BN</span></button>
+            <button onclick="checkAdminAccess()" class="bg-slate-700 hover:bg-slate-600 w-8 h-8 rounded-lg text-slate-200 transition flex items-center justify-center text-sm">⚙️</button>
         </div>
     </header>
 
     <main class="p-4 max-w-md mx-auto space-y-4">
+
+        <div class="w-full overflow-hidden flex justify-center my-2 rounded-xl bg-[#1e293b] p-1 border border-slate-800">
+            <script>
+              atOptions = {
+                'key' : 'fba32c0a97622aa940d6943199b943f3',
+                'format' : 'iframe',
+                'height' : 90,
+                'width' : 728,
+                'params' : {}
+              };
+            </script>
+            <script src="https://biomanos.org/22/fba32c0a97622aa940d6943199b943f3"></script>
+        </div>
+
         <div class="flex items-center justify-between text-yellow-400 font-semibold text-sm">
             <div class="flex items-center space-x-1">
                 <span>⚡</span>
@@ -72,9 +88,9 @@
         </div>
 
         <div id="pagination-container" class="flex justify-center items-center space-x-3 py-4 hidden">
-            <button id="prev-btn" onclick="changePage(-1)" class="px-3 py-1.5 bg-slate-800 text-xs rounded-lg border border-slate-700">&lt; Prev</button>
+            <button id="prev-btn" onclick="changePage(-1)" class="px-3 py-1.5 bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs rounded-lg border border-slate-700 transition disabled:opacity-40 disabled:cursor-not-allowed">&lt; Prev</button>
             <span id="page-info" class="text-xs text-yellow-400 font-bold">Page 1</span>
-            <button id="next-btn" onclick="changePage(1)" class="px-3 py-1.5 bg-slate-800 text-xs rounded-lg border border-slate-700">Next &gt;</button>
+            <button id="next-btn" onclick="changePage(1)" class="px-3 py-1.5 bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs rounded-lg border border-slate-700 transition disabled:opacity-40 disabled:cursor-not-allowed">Next &gt;</button>
         </div>
     </main>
 
@@ -88,348 +104,1070 @@
     <div id="admin-modal" class="fixed inset-0 bg-black/80 flex items-center justify-center p-4 hidden z-50">
         <div class="bg-[#1e293b] w-full max-w-sm rounded-2xl p-5 border border-slate-700 relative shadow-2xl max-h-[90vh] overflow-y-auto">
             <button onclick="closeAdminModal()" class="absolute top-3 right-3 text-slate-400 hover:text-white font-bold text-lg">✕</button>
+
             <div id="admin-login-box">
                 <h3 class="font-bold text-sm text-yellow-400 mb-3">🔐 অ্যাডমিন প্যানেল লগইন</h3>
-                <input type="password" id="admin-pass" placeholder="পাসওয়ার্ড দিন" class="w-full bg-slate-900 border border-slate-700 rounded-lg p-2.5 text-xs text-white mb-3">
-                <button onclick="checkAdminPassword()" class="w-full bg-orange-600 hover:bg-orange-700 text-white font-medium py-2 rounded-lg text-xs">লগইন করুন</button>
+                <input type="password" id="admin-pass" placeholder="পাসওয়ার্ড দিন" class="w-full bg-slate-900 border border-slate-700 rounded-lg p-2.5 text-xs text-white mb-3 focus:outline-none focus:border-orange-500">
+                <button onclick="checkAdminPassword()" class="w-full bg-orange-600 hover:bg-orange-700 text-white font-medium py-2 rounded-lg text-xs transition">লগইন করুন</button>
             </div>
 
             <div id="admin-panel-box" class="hidden space-y-4">
                 <div class="bg-slate-900 p-3 rounded-xl border border-slate-700 space-y-2">
-                    <h3 class="font-bold text-xs text-yellow-400">📢 ব্রডকাস্ট নোটিশ</h3>
-                    <input type="text" id="broadcast-photo" placeholder="https:// অথবা File ID" class="w-full bg-slate-800 border border-slate-700 rounded-lg p-2 text-xs text-white">
-                    <textarea id="broadcast-msg" rows="3" placeholder="ঘোষণা লিখুন..." class="w-full bg-slate-800 border border-slate-700 rounded-lg p-2 text-xs text-white"></textarea>
-                    <button id="broadcast-send-btn" type="button" onclick="sendBroadcast()" class="w-full bg-cyan-600 text-white py-2 rounded-lg text-xs">সবার কাছে পাঠান 🚀</button>
-                    <p id="broadcast-status" class="text-center text-[11px] text-red-400"></p>
-                </div>
-
-                <div class="bg-slate-900 p-3 rounded-xl border border-slate-700 text-xs space-y-1">
-                    <div class="flex justify-between">
-                        <span>মোট স্টার্ট: <strong id="stat-total-users" class="text-emerald-400">0</strong></span>
-                        <span>লাইভ: <strong id="stat-live-users" class="text-cyan-400">0</strong></span>
+                    <h3 class="font-bold text-xs text-yellow-400 mb-2">📢 ইউজারের কাছে ব্রডকাস্ট নোটিশ</h3>
+                    <div>
+                        <label class="text-[11px] text-slate-400">থাম্বনেইল বা ছবির লিঙ্ক / File ID (ঐচ্ছিক):</label>
+                        <input type="text" id="broadcast-photo" placeholder="https:// অথবা File ID" class="w-full bg-slate-800 border border-slate-700 rounded-lg p-2 text-xs text-white mt-1 mb-2 focus:outline-none focus:border-yellow-400">
                     </div>
-                    <div>মোট ভিডিও: <strong id="stat-total-videos" class="text-orange-400">0</strong></div>
+                    <div>
+                        <label class="text-[11px] text-slate-400">আপনার ঘোষণা বা টেক্সট লিখুন:</label>
+                        <textarea id="broadcast-msg" rows="3" placeholder="নতুন একটি চমৎকার ভিডিও আপলোড করা হয়েছে, দেখতে নিচের বাটনে ক্লিক করুন!" class="w-full bg-slate-800 border border-slate-700 rounded-lg p-2 text-xs text-white mt-1 focus:outline-none focus:border-yellow-400"></textarea>
+                    </div>
+                    <button id="broadcast-send-btn" type="button" onclick="sendBroadcast()" class="w-full bg-cyan-600 hover:bg-cyan-500 text-white font-medium py-2 rounded-lg text-xs transition disabled:opacity-50">সবার কাছে পাঠান 🚀</button>
+                    <p id="broadcast-status" class="text-center text-[11px] mt-1 text-red-400"></p>
                 </div>
 
-                <h3 class="font-bold text-sm text-emerald-400">🛠️ নতুন ভিডিও আপলোড</h3>
-                <textarea id="inp-thumb" rows="2" placeholder="থাম্বনেইল URL বা File ID" class="w-full bg-slate-900 border border-slate-700 rounded-lg p-2 text-xs text-white"></textarea>
-                <input type="text" id="inp-caption" placeholder="ক্যাপশন..." class="w-full bg-slate-900 border border-slate-700 rounded-lg p-2 text-xs text-white">
-                <input type="text" id="inp-videourl" placeholder="Telegram Video File ID" class="w-full bg-slate-900 border border-slate-700 rounded-lg p-2 text-xs text-white">
-                <input type="text" id="inp-adurl" placeholder="AdsGram / Sponsor লিংক (ঐচ্ছিক)" class="w-full bg-slate-900 border border-slate-700 rounded-lg p-2 text-xs text-white">
-                <input type="text" id="inp-parts" value="2 Parts" class="w-full bg-slate-900 border border-slate-700 rounded-lg p-2 text-xs text-white">
-                <button onclick="addNewVideo()" class="w-full bg-emerald-600 text-white py-2.5 rounded-lg text-xs">সংরক্ষণ করুন</button>
+                <div class="bg-slate-900 p-3 rounded-xl border border-slate-700 space-y-1.5">
+                    <h3 class="font-bold text-xs text-yellow-400 mb-2">📊 বটের লাইভ স্ট্যাটিস্টিক্স</h3>
+                    <div class="flex justify-between text-xs text-slate-300">
+                        <span>মোট স্টার্ট: <strong id="stat-total-users" class="text-emerald-400">0</strong></span>
+                        <span>লাইভ ইউজার: <strong id="stat-live-users" class="text-cyan-400">0</strong></span>
+                    </div>
+                    <div class="text-xs text-slate-300 pt-1 border-t border-slate-800">
+                        <span>মোট ভিডিও: <strong id="stat-total-videos" class="text-orange-400">0</strong></span>
+                    </div>
+                </div>
+
+                <hr class="border-slate-700">
+
+                <h3 class="font-bold text-sm text-emerald-400 mb-2">🛠️ নতুন ভিডিও আপলোড করুন</h3>
+                <div>
+                    <label class="text-[11px] text-slate-400">থাম্বনেইল ছবির লিংক বা File ID (১–৫টি, কমা বা নতুন লাইনে দিতে পারেন):</label>
+                    <textarea id="inp-thumb" rows="2" placeholder="https://... অথবা Telegram Photo File ID" class="w-full bg-slate-900 border border-slate-700 rounded-lg p-2 text-xs text-white mt-1"></textarea>
+                </div>
+                <div>
+                    <label class="text-[11px] text-slate-400">ভিডিওর ক্যাপশন:</label>
+                    <input type="text" id="inp-caption" placeholder="ভিডিওর বিবরণ..." class="w-full bg-slate-900 border border-slate-700 rounded-lg p-2 text-xs text-white mt-1">
+                </div>
+                <div>
+                    <label class="text-[11px] text-slate-400">টেলিগ্রাম ভিডিও ফাইল আইডি (File ID):</label>
+                    <input type="text" id="inp-videourl" placeholder="BAACAgUAAyEFAAMBAS..." class="w-full bg-slate-900 border border-slate-700 rounded-lg p-2 text-xs text-white mt-1">
+                </div>
+                <div>
+                    <label class="text-[11px] text-slate-400">অ্যাডস্টেরা ডাইরেক্ট লিংক:</label>
+                    <input type="text" id="inp-adurl" placeholder="https://..." class="w-full bg-slate-900 border border-slate-700 rounded-lg p-2 text-xs text-white mt-1">
+                </div>
+                <div>
+                    <label class="text-[11px] text-slate-400">কত পার্ট বা কোয়ালিটি (যেমন: 2 Parts):</label>
+                    <input type="text" id="inp-parts" value="2 Parts" class="w-full bg-slate-900 border border-slate-700 rounded-lg p-2 text-xs text-white mt-1">
+                </div>
+                <button onclick="addNewVideo()" class="w-full bg-emerald-600 hover:bg-emerald-700 text-white font-medium py-2.5 rounded-lg text-xs transition shadow-md mt-2">সংরক্ষণ করুন (Publish)</button>
+
+                <hr class="border-slate-700 my-3">
 
                 <div class="bg-slate-900 p-3 rounded-xl border border-slate-700 space-y-2">
-                    <h3 class="font-bold text-xs text-cyan-400">📣 চ্যানেল / গ্রুপ পোস্ট</h3>
-                    <input type="text" id="target-channel-id" placeholder="@channel অথবা -100..." class="w-full bg-slate-800 border border-slate-700 rounded-lg p-2 text-xs text-white">
+                    <h3 class="font-bold text-xs text-cyan-400">📣 চ্যানেল / গ্রুপ পোস্ট সেটিংস</h3>
+                    <input type="text" id="target-channel-id" placeholder="@channel_or_group_username অথবা -1001234567890" class="w-full bg-slate-800 border border-slate-700 rounded-lg p-2 text-xs text-white focus:outline-none focus:border-cyan-400">
                     <p id="channel-post-status" class="text-[11px] text-slate-400"></p>
                 </div>
 
-                <div id="admin-video-list" class="space-y-2 max-h-48 overflow-y-auto"></div>
+                <h3 class="font-bold text-xs text-red-400 mb-2">🗑️ ভিডিও ম্যানেজমেন্ট (পোস্ট ও ডিলিট)</h3>
+                <div id="admin-video-list" class="space-y-2 max-h-48 overflow-y-auto pr-1"></div>
             </div>
         </div>
     </div>
 
     <div id="unlock-modal" class="fixed inset-0 bg-black/80 flex items-center justify-center p-4 hidden z-50">
         <div class="bg-[#1e293b] w-full max-w-sm rounded-2xl p-4 border border-slate-700 relative shadow-2xl">
-            <button onclick="closeModal()" class="absolute top-3 right-3 text-slate-400 font-bold text-lg bg-slate-800 w-7 h-7 rounded-full flex items-center justify-center">✕</button>
+            <button onclick="closeModal()" class="absolute top-3 right-3 text-slate-400 hover:text-white font-bold text-lg bg-slate-800 w-7 h-7 rounded-full flex items-center justify-center">✕</button>
             <h3 id="unlock-modal-title" class="font-bold text-sm text-yellow-400 mb-2">🔒 Select Quality / Part</h3>
-            <p id="unlock-modal-steps" class="text-xs text-slate-300 mb-4">AdsGram বিজ্ঞাপন দেখে ভিডিও আনলক করুন।</p>
+            <p id="unlock-modal-steps" class="text-xs text-slate-300 mb-4">1. Select any quality or part below.<br>2. Watch 10 seconds ad completely.<br>3. Get your video instantly in inbox!</p>
             <div id="modal-content"></div>
+        </div>
+    </div>
+
+    <div id="ad-timer-modal" class="fixed inset-0 bg-black/85 flex items-center justify-center p-4 hidden z-50">
+        <div class="bg-[#1e293b] w-full max-w-sm rounded-2xl p-5 border border-slate-700 text-center relative shadow-2xl">
+            <button onclick="closeAdModalEarly()" class="absolute top-3 right-3 text-slate-400 hover:text-white font-bold text-lg">✕</button>
+            <h3 id="ad-timer-title" class="font-bold text-sm text-yellow-400 mb-2">⏳ Unlock Video</h3>
+            <div class="bg-slate-900 p-3 rounded-xl border border-slate-800 my-3 text-left text-xs text-slate-300">
+                <p id="ad-timer-heading" class="text-orange-400 font-bold mb-1">⏰ বাধ্যতামূলক ১০ সেকেন্ড বিজ্ঞাপন দেখুন।</p>
+                <p id="ad-timer-note" class="text-[11px] text-slate-400">• বিজ্ঞাপন পেজে যাওয়ার পর পুরো ১০ সেকেন্ড অপেক্ষা করুন। আগে ফিরলে ভিডিও আনলক হবে না!</p>
+            </div>
+
+            <a href="#" id="ad-link-btn" target="_blank" onclick="startAdTimer()" class="block w-full bg-red-600 hover:bg-red-700 text-white font-bold py-3 rounded-xl text-xs transition mb-3 shadow-lg">
+                📢 বিজ্ঞাপন দেখুন
+            </a>
+
+            <div id="timer-status" class="text-xs text-yellow-400 font-semibold">
+                ⚠️ ১০ সেকেন্ডের বিজ্ঞাপন পেজে অপেক্ষা করুন!
+            </div>
         </div>
     </div>
 
     <div id="success-modal" class="fixed inset-0 bg-black/80 flex items-center justify-center p-4 hidden z-50">
         <div class="bg-white text-slate-900 w-full max-w-sm rounded-3xl p-6 relative shadow-2xl text-center">
-            <button onclick="closeSuccessModal()" class="absolute top-3 right-3 text-slate-400 font-bold text-lg bg-slate-100 w-7 h-7 rounded-full flex items-center justify-center">✕</button>
+            <button onclick="closeSuccessModal()" class="absolute top-3 right-3 text-slate-400 hover:text-slate-800 font-bold text-lg bg-slate-100 w-7 h-7 rounded-full flex items-center justify-center">✕</button>
+
             <div class="w-16 h-16 bg-emerald-100 text-emerald-600 rounded-full flex items-center justify-center text-2xl mx-auto mb-4 font-bold">✓</div>
             <h3 id="success-modal-title" class="font-bold text-lg text-slate-800 mb-2">আনলক সম্পন্ন হয়েছে!</h3>
-            <p id="success-modal-desc" class="text-xs text-slate-600 mb-6">নিচের বাটনে চাপলে ভিডিওটি টেলিগ্রাম ইনবক্সে যাবে।</p>
-            <button onclick="sendToTelegramInbox()" class="w-full bg-emerald-500 text-white font-bold py-3 rounded-2xl text-sm">
+            <p id="success-modal-desc" class="text-xs text-slate-600 mb-6 leading-relaxed">নিচের বাটনটি ক্লিক করলে ভিডিওটি সরাসরি আপনার টেলিগ্রাম ইনবক্সে চলে যাবে।</p>
+            <button onclick="sendToTelegramInbox()" class="w-full bg-emerald-500 hover:bg-emerald-600 text-white font-bold py-3 rounded-2xl text-sm transition flex items-center justify-center space-x-2 shadow-lg shadow-emerald-500/30">
                 <span id="send-inbox-btn-text">📥 ইনবক্সে পাঠান</span>
             </button>
         </div>
     </div>
 
     <script>
-        const tg = window.Telegram.WebApp;
-        try { tg.expand(); } catch (e) {}
+        let tg = window.Telegram.WebApp;
+        try {
+            tg.expand();
+        } catch (e) {}
 
-        const BOT_USERNAME = "__BOT_USERNAME__";
-        const API_BASE = "__API_BASE__";
-        const ADSGRAM_BLOCK_ID = "__ADSGRAM_BLOCK_ID__";
+        const BOT_USERNAME = "bd_video_new_bot";
+        const API_BASE = "https://bd-video-bot.onrender.com";
         const ADMIN_TELEGRAM_IDS = [8326665891, 8518594452];
         const DEFAULT_THUMB_URL = "https://files.catbox.moe/ltjvrt.png";
-        const SUPPORTED_LANGS = ["bn", "en", "ru", "ko"];
 
-        let adsgramController = null;
-        if (window.Adsgram && ADSGRAM_BLOCK_ID && ADSGRAM_BLOCK_ID !== "YOUR_ADSGRAM_BLOCK_ID") {
-            adsgramController = window.Adsgram.init({ blockId: ADSGRAM_BLOCK_ID });
+        const SUPPORTED_LANGS = ["bn", "en", "ru", "ko"];
+        const UI_TRANSLATIONS = {
+            bn: {
+                badge: "BN",
+                splashLoading: "লোড হচ্ছে, একটু অপেক্ষা করুন...",
+                popupTitle: "🌐 ভাষা নির্বাচন করুন",
+                popupDesc: "আপনি যে ভাষা সিলেক্ট করবেন, বট ও ভিডিওর ক্যাপশন সেই ভাষায় থাকবে।",
+                recentAdded: "Recent Added",
+                videoLoading: "ভিডিও লোড হচ্ছে...",
+                emptyVideos: "কোনো ভিডিও নেই। অ্যাডমিন প্যানেল থেকে ভিডিও যোগ করুন।",
+                fetchErr: "সার্ভার থেকে ডেটা লোড করতে সমস্যা হয়েছে!",
+                pageLabel: "Page",
+                prevBtn: "< Prev",
+                nextBtn: "Next >",
+                defaultCaption: "ভিডিও পোস্ট",
+                watchBtn: "WATCH / DOWNLOAD NOW",
+                partBtn: "Video Part [HD]",
+                unlockTitle: "🔒 Select Quality / Part",
+                unlockSteps: "1. Select any quality or part below.<br>2. Watch 10 seconds ad completely.<br>3. Get your video instantly in inbox!",
+                adTitle: "⏳ Unlock Video",
+                adHeading: "⏰ বাধ্যতামূলক ১০ সেকেন্ড বিজ্ঞাপন দেখুন।",
+                adNote: "• বিজ্ঞাপন পেজে যাওয়ার পর পুরো ১০ সেকেন্ড অপেক্ষা করুন। আগে ফিরলে ভিডিও আনলক হবে না!",
+                adBtn: "📢 বিজ্ঞাপন দেখুন",
+                adWaitStatus: "⚠️ ১০ সেকেন্ডের বিজ্ঞাপন পেজে অপেক্ষা করুন!",
+                adCountdown: "⏳ অপেক্ষা করুন: {sec} সেকেন্ড",
+                adDone: "✅ ১০ সেকেন্ড পূর্ণ হয়েছে! নিচে ফিরে আসুন।",
+                adShortAlert: "আপনি ১০ সেকেন্ড অপেক্ষা করেন নি আবার চেষ্টা করুন।",
+                successTitle: "আনলক সম্পন্ন হয়েছে!",
+                successDesc: "নিচের বাটনটি ক্লিক করলে ভিডিওটি সরাসরি আপনার টেলিগ্রাম ইনবক্সে চলে যাবে।",
+                inboxBtn: "📥 ইনবক্সে পাঠান"
+            },
+            en: {
+                badge: "EN",
+                splashLoading: "Loading, please wait...",
+                popupTitle: "🌐 Select Language",
+                popupDesc: "All bot texts and video captions will stay in the language you choose.",
+                recentAdded: "Recent Added",
+                videoLoading: "Loading videos...",
+                emptyVideos: "No videos available. Add videos from the admin panel.",
+                fetchErr: "Failed to load data from the server!",
+                pageLabel: "Page",
+                prevBtn: "< Prev",
+                nextBtn: "Next >",
+                defaultCaption: "Video Post",
+                watchBtn: "WATCH / DOWNLOAD NOW",
+                partBtn: "Video Part [HD]",
+                unlockTitle: "🔒 Select Quality / Part",
+                unlockSteps: "1. Select any quality or part below.<br>2. Watch 10 seconds ad completely.<br>3. Get your video instantly in inbox!",
+                adTitle: "⏳ Unlock Video",
+                adHeading: "⏰ Watch the 10-second ad completely.",
+                adNote: "• Stay on the ad page for the full 10 seconds. Returning early will not unlock the video!",
+                adBtn: "📢 Watch Ad",
+                adWaitStatus: "⚠️ Please wait on the ad page for 10 seconds!",
+                adCountdown: "⏳ Please wait: {sec} seconds",
+                adDone: "✅ 10 seconds completed! Come back below.",
+                adShortAlert: "You did not wait 10 seconds. Please try again.",
+                successTitle: "Unlocked Successfully!",
+                successDesc: "Tap the button below to send the video directly to your Telegram inbox.",
+                inboxBtn: "📥 Send to Inbox"
+            },
+            ru: {
+                badge: "RU",
+                splashLoading: "Загрузка, подождите...",
+                popupTitle: "🌐 Выберите язык",
+                popupDesc: "Весь текст бота и подписи к видео будут на выбранном вами языке.",
+                recentAdded: "Recent Added",
+                videoLoading: "Загрузка видео...",
+                emptyVideos: "Видео нет. Добавьте видео через админ-панель.",
+                fetchErr: "Ошибка загрузки данных с сервера!",
+                pageLabel: "Page",
+                prevBtn: "< Prev",
+                nextBtn: "Next >",
+                defaultCaption: "Видеопост",
+                watchBtn: "WATCH / DOWNLOAD NOW",
+                partBtn: "Video Part [HD]",
+                unlockTitle: "🔒 Select Quality / Part",
+                unlockSteps: "1. Select any quality or part below.<br>2. Watch 10 seconds ad completely.<br>3. Get your video instantly in inbox!",
+                adTitle: "⏳ Unlock Video",
+                adHeading: "⏰ Посмотрите рекламу 10 секунд.",
+                adNote: "• Оставайтесь на странице рекламы полные 10 секунд. Если вернуться раньше, видео не откроется!",
+                adBtn: "📢 Смотреть рекламу",
+                adWaitStatus: "⚠️ Подождите 10 секунд на странице рекламы!",
+                adCountdown: "⏳ Подождите: {sec} сек.",
+                adDone: "✅ 10 секунд прошло! Вернитесь сюда.",
+                adShortAlert: "Вы не подождали 10 секунд. Попробуйте снова.",
+                successTitle: "Разблокировано!",
+                successDesc: "Нажмите кнопку ниже, чтобы отправить видео прямо в ваш личный чат Telegram.",
+                inboxBtn: "📥 Отправить в личку"
+            },
+            ko: {
+                badge: "KO",
+                splashLoading: "로딩 중, 잠시만 기다려 주세요...",
+                popupTitle: "🌐 언어 선택",
+                popupDesc: "선택한 언어로 봇 안내와 영상 캡션이 동일하게 표시됩니다.",
+                recentAdded: "Recent Added",
+                videoLoading: "영상을 불러오는 중...",
+                emptyVideos: "영상이 없습니다. 관리자 패널에서 영상을 추가하세요.",
+                fetchErr: "서버에서 데이터를 불러오는 중 오류가 발생했습니다!",
+                pageLabel: "Page",
+                prevBtn: "< Prev",
+                nextBtn: "Next >",
+                defaultCaption: "영상 게시물",
+                watchBtn: "WATCH / DOWNLOAD NOW",
+                partBtn: "Video Part [HD]",
+                unlockTitle: "🔒 Select Quality / Part",
+                unlockSteps: "1. Select any quality or part below.<br>2. Watch 10 seconds ad completely.<br>3. Get your video instantly in inbox!",
+                adTitle: "⏳ Unlock Video",
+                adHeading: "⏰ 10초 동안 광고를 시청해 주세요.",
+                adNote: "• 광고 페이지에서 10초를 모두 기다려 주세요. 일찍 돌아오면 영상이 잠금 해제되지 않습니다!",
+                adBtn: "📢 광고 보기",
+                adWaitStatus: "⚠️ 광고 페이지에서 10초 동안 기다려 주세요!",
+                adCountdown: "⏳ 대기 중: {sec}초",
+                adDone: "✅ 10초가 완료되었습니다! 아래로 돌아오세요.",
+                adShortAlert: "10초를 기다리지 않았습니다. 다시 시도해 주세요.",
+                successTitle: "잠금 해제 완료!",
+                successDesc: "아래 버튼을 누르면 텔레그램 메시지로 영상이 바로 전송됩니다.",
+                inboxBtn: "📥 메시지로 받기"
+            }
+        };
+
+        let captionTranslationCache = JSON.parse(localStorage.getItem('bd_video_new_bot_caption_cache') || '{}');
+        const imageUrlCache = JSON.parse(localStorage.getItem('bd_video_new_bot_image_cache') || '{}');
+        let isSendingBroadcast = false;
+        let isPageLoading = false;
+
+        function normalizeImageInput(rawVal) {
+            const s = String(rawVal || "").trim();
+            if (!s) return "";
+            if (s.startsWith("http://") || s.startsWith("https://")) return s;
+            if (s.startsWith("files.catbox.moe/") || s.startsWith("i.ibb.co/") || s.startsWith("i.postimg.cc/")) {
+                return "https://" + s.replace(/^\/+/, "");
+            }
+            return s;
         }
 
-        let videosData = [];
-        let videoViews = JSON.parse(localStorage.getItem("bd_bot_views") || "{}");
-        let currentUnlockedVideoId = null;
-        let currentPage = 1;
-        let totalPages = 1;
-        let hasOpenedDeepLinkPost = false;
+        function persistImageUrlCache() {
+            try {
+                const keys = Object.keys(imageUrlCache);
+                if (keys.length > 300) {
+                    keys.slice(0, keys.length - 300).forEach(k => delete imageUrlCache[k]);
+                }
+                localStorage.setItem('bd_video_new_bot_image_cache', JSON.stringify(imageUrlCache));
+            } catch (e) {}
+        }
+
+        function clearAllPageCaches() {
+            try {
+                Object.keys(localStorage).forEach(k => {
+                    if (k.startsWith('bd_video_new_bot_cached_videos')) {
+                        localStorage.removeItem(k);
+                    }
+                });
+            } catch (e) {}
+        }
+
+        function parseThumbList(video) {
+            let list = [];
+            if (Array.isArray(video.thumbs) && video.thumbs.length > 0) {
+                list = video.thumbs.map(t => normalizeImageInput(t)).filter(Boolean);
+            } else {
+                const raw = String(video.thumb_link || video.thumbnail || "").trim();
+                if (raw) {
+                    list = raw.split(/[\n,]+/).map(t => normalizeImageInput(t)).filter(Boolean);
+                }
+            }
+            return list.slice(0, 5);
+        }
 
         function getSavedLanguage() {
-            const urlLang = (new URLSearchParams(window.location.search).get("lang") || "").toLowerCase();
-            const stored = (localStorage.getItem("bd_bot_lang") || "").toLowerCase();
-            return SUPPORTED_LANGS.includes(stored) ? stored : (SUPPORTED_LANGS.includes(urlLang) ? urlLang : null);
+            const urlParams = new URLSearchParams(window.location.search);
+            const urlLang = (urlParams.get("lang") || "").trim().toLowerCase();
+            const storedLang = (localStorage.getItem('bd_video_new_bot_lang') || "").trim().toLowerCase();
+            if (SUPPORTED_LANGS.includes(storedLang)) return storedLang;
+            if (SUPPORTED_LANGS.includes(urlLang)) return urlLang;
+            return null;
         }
 
         function getActiveLang() {
             return getSavedLanguage() || "bn";
         }
 
-        function applyLangBadge() {
-            const el = document.getElementById("header-lang-badge");
-            if (el) el.innerText = getActiveLang().toUpperCase();
+        function getUiText(key, params = {}) {
+            const lang = getActiveLang();
+            const dict = UI_TRANSLATIONS[lang] || UI_TRANSLATIONS.bn;
+            let str = dict[key] !== undefined ? dict[key] : (UI_TRANSLATIONS.bn[key] || "");
+            Object.keys(params).forEach(k => {
+                str = str.replace(`{${k}}`, params[k]);
+            });
+            return str;
         }
 
-        function openLanguagePopup(force = false) {
-            if (!force && getSavedLanguage()) return;
-            document.getElementById("lang-popup-modal").classList.remove("hidden");
+        function applyStaticTranslations() {
+            const lang = getActiveLang();
+            document.documentElement.lang = lang;
+            const badgeEl = document.getElementById('header-lang-badge');
+            if (badgeEl) badgeEl.innerText = getUiText('badge');
+            const splashEl = document.getElementById('splash-loading-text');
+            if (splashEl) splashEl.innerText = getUiText('splashLoading');
+            const popupTitleEl = document.getElementById('lang-popup-title');
+            if (popupTitleEl) popupTitleEl.innerText = getUiText('popupTitle');
+            const popupDescEl = document.getElementById('lang-popup-desc');
+            if (popupDescEl) popupDescEl.innerText = getUiText('popupDesc');
+            const recentEl = document.getElementById('recent-added-label');
+            if (recentEl) recentEl.innerText = getUiText('recentAdded');
+            const unlockTitleEl = document.getElementById('unlock-modal-title');
+            if (unlockTitleEl) unlockTitleEl.innerText = getUiText('unlockTitle');
+            const unlockStepsEl = document.getElementById('unlock-modal-steps');
+            if (unlockStepsEl) unlockStepsEl.innerHTML = getUiText('unlockSteps');
+            const adTitleEl = document.getElementById('ad-timer-title');
+            if (adTitleEl) adTitleEl.innerText = getUiText('adTitle');
+            const adHeadingEl = document.getElementById('ad-timer-heading');
+            if (adHeadingEl) adHeadingEl.innerText = getUiText('adHeading');
+            const adNoteEl = document.getElementById('ad-timer-note');
+            if (adNoteEl) adNoteEl.innerText = getUiText('adNote');
+            const adBtnEl = document.getElementById('ad-link-btn');
+            if (adBtnEl) adBtnEl.innerText = getUiText('adBtn');
+            const successTitleEl = document.getElementById('success-modal-title');
+            if (successTitleEl) successTitleEl.innerText = getUiText('successTitle');
+            const successDescEl = document.getElementById('success-modal-desc');
+            if (successDescEl) successDescEl.innerText = getUiText('successDesc');
+            const inboxBtnEl = document.getElementById('send-inbox-btn-text');
+            if (inboxBtnEl) inboxBtnEl.innerText = getUiText('inboxBtn');
+        }
+
+        async function translateCaptionForLang(rawCaption, targetLang) {
+            const text = (rawCaption || "").trim();
+            if (!text) return getUiText('defaultCaption');
+
+            const cacheKey = `${targetLang}::${text}`;
+            if (captionTranslationCache[cacheKey]) return captionTranslationCache[cacheKey];
+
+            try {
+                const controller = new AbortController();
+                const timeoutId = setTimeout(() => controller.abort(), 2500);
+                const url = `https://translate.googleapis.com/translate_a/single?client=gtx&sl=auto&tl=${encodeURIComponent(targetLang)}&dt=t&q=${encodeURIComponent(text)}`;
+                const resp = await fetch(url, { signal: controller.signal });
+                clearTimeout(timeoutId);
+                const data = await resp.json();
+                if (Array.isArray(data) && Array.isArray(data[0])) {
+                    const translated = data[0].map(part => part[0]).join("").trim();
+                    if (translated) {
+                        captionTranslationCache[cacheKey] = translated;
+                        localStorage.setItem('bd_video_new_bot_caption_cache', JSON.stringify(captionTranslationCache));
+                        return translated;
+                    }
+                }
+            } catch (err) {}
+            return text;
+        }
+
+        async function prepareLocalizedVideos(list) {
+            const activeLang = getActiveLang();
+            await Promise.all(list.map(async (item) => {
+                if (!item._originalCaption) {
+                    item._originalCaption = item.caption || getUiText('defaultCaption');
+                }
+                const cacheKey = `${activeLang}::${item._originalCaption.trim()}`;
+                if (captionTranslationCache[cacheKey]) {
+                    item.caption = captionTranslationCache[cacheKey];
+                } else {
+                    item.caption = item._originalCaption;
+                    translateCaptionForLang(item._originalCaption, activeLang).then((trText) => {
+                        if (trText && trText !== item.caption) item.caption = trText;
+                    });
+                }
+            }));
+        }
+
+        function openLanguagePopup(forceShow = false) {
+            applyStaticTranslations();
+            if (!forceShow && getSavedLanguage()) return;
+            document.getElementById('lang-popup-modal').classList.remove('hidden');
         }
 
         async function selectLanguageFromPopup(langCode) {
             if (!SUPPORTED_LANGS.includes(langCode)) return;
-            localStorage.setItem("bd_bot_lang", langCode);
-            document.getElementById("lang-popup-modal").classList.add("hidden");
-            applyLangBadge();
-            const uid = tg?.initDataUnsafe?.user?.id;
-            if (uid) {
-                fetch(`${API_BASE}/api/set-user-lang`, {
-                    method: "POST",
-                    headers: { "Content-Type": "application/json" },
-                    body: JSON.stringify({ user_id: uid, lang: langCode })
-                }).catch(() => {});
+            localStorage.setItem('bd_video_new_bot_lang', langCode);
+            document.getElementById('lang-popup-modal').classList.add('hidden');
+            applyStaticTranslations();
+
+            try {
+                const tgUserId = tg && tg.initDataUnsafe && tg.initDataUnsafe.user ? tg.initDataUnsafe.user.id : null;
+                if (tgUserId) {
+                    await fetch(`${API_BASE}/api/set-user-lang`, {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ user_id: tgUserId, lang: langCode })
+                    });
+                }
+            } catch (err) {}
+
+            if (videosData.length > 0) {
+                await prepareLocalizedVideos(videosData);
+                await renderVideos(false);
+                renderPagination();
+                renderAdminVideoList();
             }
-            await fetchVideosFromBackend(currentPage);
         }
 
-        function parseThumbList(video) {
-            if (Array.isArray(video.thumbs) && video.thumbs.length) return video.thumbs.slice(0, 5);
-            const raw = String(video.thumb_link || video.thumbnail || "");
-            return raw.split(/[\n,]+/).map(s => s.trim()).filter(Boolean).slice(0, 5);
+        let videosData = [];
+        let videoViews = JSON.parse(localStorage.getItem('bd_video_new_bot_views')) || {};
+        let currentUnlockedVideoId = null;
+        let currentAdUrl = "";
+        let timerInterval = null;
+        let adStartTime = 0;
+        let isWaitingForAd = false;
+
+        let currentPage = 1;
+        let totalPages = 1;
+        let hasOpenedDeepLinkPost = false;
+
+        function getSavedChannelId() {
+            return localStorage.getItem('bd_video_new_bot_channel') || '@bd_video_new_bot';
         }
 
-        function hideSplash() {
-            const el = document.getElementById("splash-screen");
-            if (el && el.style.display !== "none") {
-                el.style.opacity = "0";
-                setTimeout(() => el.style.display = "none", 400);
+        function saveChannelInputValue() {
+            const inputEl = document.getElementById('target-channel-id');
+            if (inputEl) {
+                const val = inputEl.value.trim();
+                if (val) localStorage.setItem('bd_video_new_bot_channel', val);
+                return val;
             }
+            return getSavedChannelId();
+        }
+
+        function getDeepLinkVideoId() {
+            let startParam = "";
+            if (tg && tg.initDataUnsafe && tg.initDataUnsafe.start_param) {
+                startParam = String(tg.initDataUnsafe.start_param).trim();
+            }
+            if (!startParam) {
+                const urlParams = new URLSearchParams(window.location.search);
+                startParam = (urlParams.get("tgWebAppStartParam") || urlParams.get("startapp") || urlParams.get("start") || "").trim();
+            }
+            if (!startParam && window.location.hash) {
+                const hashMatch = window.location.hash.match(/(?:tgWebAppStartParam|startapp|start)=([^&]+)/);
+                if (hashMatch && hashMatch[1]) startParam = decodeURIComponent(hashMatch[1]).trim();
+            }
+            return startParam || null;
+        }
+
+        async function resolveSingleThumb(thumbInput, forceFresh = false) {
+            const cleanInput = normalizeImageInput(thumbInput);
+            if (!cleanInput) return DEFAULT_THUMB_URL;
+            if (cleanInput.startsWith("http://") || cleanInput.startsWith("https://")) return cleanInput;
+            if (!forceFresh && imageUrlCache[cleanInput] && imageUrlCache[cleanInput] !== DEFAULT_THUMB_URL) {
+                return imageUrlCache[cleanInput];
+            }
+
+            try {
+                const controller = new AbortController();
+                const timeoutId = setTimeout(() => controller.abort(), 9000);
+                let imgRes = await fetch(`${API_BASE}/api/get-image/${encodeURIComponent(cleanInput)}?t=` + Date.now(), {
+                    cache: 'no-store',
+                    signal: controller.signal
+                });
+                clearTimeout(timeoutId);
+                let imgData = await imgRes.json();
+                if (imgData && imgData.status === "success" && imgData.url && imgData.url !== DEFAULT_THUMB_URL) {
+                    imageUrlCache[cleanInput] = imgData.url;
+                    persistImageUrlCache();
+                    return imgData.url;
+                }
+            } catch (err) {}
+            return DEFAULT_THUMB_URL;
+        }
+
+        async function resolveAllThumbs(video, forceFresh = false) {
+            const thumbs = parseThumbList(video);
+            if (thumbs.length === 0) return [DEFAULT_THUMB_URL];
+            const results = [];
+            for (const t of thumbs) {
+                const url = await resolveSingleThumb(t, forceFresh);
+                results.push(url || DEFAULT_THUMB_URL);
+            }
+            return results;
+        }
+
+        function handleThumbImgError(imgEl, rawSource) {
+            if (!imgEl) return;
+            const cleanRaw = normalizeImageInput(rawSource);
+            if (cleanRaw && !cleanRaw.startsWith("http://") && !cleanRaw.startsWith("https://") && imgEl.dataset.retried !== "1") {
+                imgEl.dataset.retried = "1";
+                delete imageUrlCache[cleanRaw];
+                resolveSingleThumb(cleanRaw, true).then((freshUrl) => {
+                    imgEl.src = (freshUrl && freshUrl !== DEFAULT_THUMB_URL) ? freshUrl : DEFAULT_THUMB_URL;
+                });
+                return;
+            }
+            if (imgEl.src !== DEFAULT_THUMB_URL) imgEl.src = DEFAULT_THUMB_URL;
+        }
+
+        function buildThumbGalleryHtml(imgList, rawList = []) {
+            const validList = (imgList || []).filter(Boolean).slice(0, 5);
+            if (validList.length === 0) {
+                return `<img src="${DEFAULT_THUMB_URL}" loading="eager" decoding="async" class="w-full h-full object-cover block">`;
+            }
+            if (validList.length === 1) {
+                const raw0 = encodeURIComponent(rawList[0] || "");
+                return `<img src="${validList[0]}" loading="eager" decoding="async" class="w-full h-full object-cover block" onerror="handleThumbImgError(this, decodeURIComponent('${raw0}'))">`;
+            }
+            const itemsHtml = validList.slice(0, 4).map((src, idx) => {
+                const rawItem = encodeURIComponent(rawList[idx] || "");
+                return `<img src="${src}" loading="eager" decoding="async" class="w-full h-full object-cover block border border-slate-900/50" onerror="handleThumbImgError(this, decodeURIComponent('${rawItem}'))">`;
+            }).join("");
+            const extraBadge = validList.length > 4
+                ? `<div class="absolute bottom-2 right-2 bg-black/80 text-white text-[10px] font-bold px-2 py-0.5 rounded z-10">+${validList.length - 4}</div>`
+                : "";
+            return `<div class="grid grid-cols-2 w-full h-full gap-0.5">${itemsHtml}</div>${extraBadge}`;
+        }
+
+        async function openSharedPostById(targetId) {
+            if (!targetId || hasOpenedDeepLinkPost) return;
+            let matchedVideo = videosData.find(v => String(v.id) === String(targetId));
+
+            if (!matchedVideo) {
+                try {
+                    let res = await fetch(`${API_BASE}/api/get-videos?page=1&limit=100&t=` + Date.now(), { cache: 'no-store' });
+                    let data = await res.json();
+                    let rawVideos = data.videos || {};
+                    let allList = Array.isArray(rawVideos)
+                        ? rawVideos
+                        : Object.keys(rawVideos).map(key => ({ id: key, ...rawVideos[key] }));
+                    matchedVideo = allList.find(v => String(v.id) === String(targetId));
+                    if (matchedVideo) {
+                        matchedVideo._originalCaption = matchedVideo.caption || getUiText('defaultCaption');
+                        matchedVideo.caption = await translateCaptionForLang(matchedVideo._originalCaption, getActiveLang());
+                    }
+                } catch (e) {}
+            }
+
+            if (matchedVideo) {
+                hasOpenedDeepLinkPost = true;
+                if (videoViews[matchedVideo.id] === undefined) videoViews[matchedVideo.id] = Math.floor(Math.random() * 200) + 300;
+                let totalViews = videoViews[matchedVideo.id];
+                let formattedViews = totalViews > 1000 ? (totalViews / 1000).toFixed(1) + 'k' : totalViews;
+                let allImgs = await resolveAllThumbs(matchedVideo);
+
+                document.getElementById('shared-post-content').innerHTML = `
+                    <div class="pt-1">
+                        <div class="relative rounded-xl overflow-hidden bg-slate-800 h-52 mb-3">
+                            <div class="absolute top-2 left-2 bg-black/75 text-yellow-400 px-2 py-0.5 rounded text-[10px] font-bold z-10">${matchedVideo.parts || '2 Parts'}</div>
+                            ${buildThumbGalleryHtml(allImgs, parseThumbList(matchedVideo))}
+                            <div class="absolute bottom-2 left-2 bg-black/75 px-2 py-0.5 rounded-md text-[11px] flex items-center space-x-1 text-slate-200 z-10"><span>👁️</span><span>${formattedViews}</span></div>
+                        </div>
+                        <p class="text-xs font-semibold text-slate-100 leading-relaxed mb-4">${matchedVideo.caption || getUiText('defaultCaption')}</p>
+                        <button onclick="closeSharedPostModal(); openModal('${matchedVideo.id}');" class="w-full bg-cyan-500 hover:bg-cyan-600 text-slate-950 font-bold py-3 rounded-xl text-xs transition flex items-center justify-center space-x-2 shadow-lg">
+                            <span>▶</span><span>${getUiText('watchBtn')}</span>
+                        </button>
+                    </div>
+                `;
+                document.getElementById('shared-post-modal').classList.remove('hidden');
+            }
+        }
+
+        function closeSharedPostModal() { document.getElementById('shared-post-modal').classList.add('hidden'); }
+
+        function shareVideoPost(videoId, encodedCaption) {
+            const deepLink = `https://t.me/${BOT_USERNAME}?startapp=${videoId}`;
+            const captionText = decodeURIComponent(encodedCaption || "");
+            const shareText = captionText ? `${captionText}\n\n${deepLink}` : deepLink;
+            const telegramShareUrl = `https://t.me/share/url?url=${encodeURIComponent(deepLink)}&text=${encodeURIComponent(captionText || "এই ভিডিও পোস্টটি দেখুন:")}`;
+
+            if (tg && typeof tg.openTelegramLink === 'function') {
+                tg.openTelegramLink(telegramShareUrl);
+                return;
+            }
+            if (navigator.clipboard && navigator.clipboard.writeText) {
+                navigator.clipboard.writeText(shareText).then(() => alert("পোস্টের ডিপ-লিংক কপি হয়েছে:\n" + deepLink));
+            } else {
+                prompt("এই লিংকটি কপি করে শেয়ার করুন:", deepLink);
+            }
+        }
+
+        function renderCachedVideosImmediately(page = 1) {
+            try {
+                const cachedRaw = JSON.parse(localStorage.getItem(`bd_video_new_bot_cached_videos_p${page}`) || '[]');
+                const cachedPages = parseInt(localStorage.getItem('bd_video_new_bot_cached_total_pages') || '1', 10);
+                if (Array.isArray(cachedRaw) && cachedRaw.length > 0) {
+                    videosData = cachedRaw;
+                    totalPages = cachedPages > 0 ? cachedPages : 1;
+                    renderVideos(false);
+                    renderPagination();
+                    hideSplashScreen();
+                    return true;
+                }
+            } catch (e) {}
+            return false;
         }
 
         async function fetchVideosFromBackend(page = 1) {
+            const targetPage = Math.max(1, parseInt(page, 10) || 1);
+            const controller = new AbortController();
+            const timeoutId = setTimeout(() => controller.abort(), 9000);
+
             try {
-                const res = await fetch(`${API_BASE}/api/get-videos?page=${page}&lang=${getActiveLang()}&t=${Date.now()}`, { cache: "no-store" });
-                const data = await res.json();
-                videosData = Array.isArray(data.videos) ? data.videos : [];
-                currentPage = data.current_page || page;
-                totalPages = data.total_pages || 1;
-                renderVideos();
+                let response = await fetch(
+                    `${API_BASE}/api/get-videos?page=${targetPage}&lang=${encodeURIComponent(getActiveLang())}&t=` + Date.now(),
+                    { cache: 'no-store', signal: controller.signal }
+                );
+                clearTimeout(timeoutId);
+                let data = await response.json();
+
+                let rawVideos = data.videos || {};
+                let parsedList = Array.isArray(rawVideos)
+                    ? rawVideos
+                    : Object.keys(rawVideos).map(key => ({ id: key, ...rawVideos[key] }));
+
+                currentPage = parseInt(data.current_page, 10) || targetPage;
+                totalPages = parseInt(data.total_pages, 10) || 1;
+                videosData = parsedList;
+
+                await prepareLocalizedVideos(videosData);
+                await renderVideos(true);
                 renderPagination();
                 renderAdminVideoList();
-            } catch (e) {
-                document.getElementById("video-container").innerHTML = `<p class="text-center text-xs text-red-400 py-8">সার্ভার থেকে ভিডিও লোড করা যায়নি।</p>`;
+
+                if (videosData.length > 0) {
+                    const cachePayload = videosData.map(v => ({
+                        ...v,
+                        thumbs: Array.isArray(v._resolvedThumbs) && v._resolvedThumbs.length > 0 ? v._resolvedThumbs : parseThumbList(v)
+                    }));
+                    localStorage.setItem(`bd_video_new_bot_cached_videos_p${currentPage}`, JSON.stringify(cachePayload));
+                    localStorage.setItem('bd_video_new_bot_cached_total_pages', String(totalPages));
+                }
+
+                let deepLinkId = getDeepLinkVideoId();
+                if (deepLinkId && !hasOpenedDeepLinkPost) await openSharedPostById(deepLinkId);
+            } catch (err) {
+                clearTimeout(timeoutId);
+                const hadCache = renderCachedVideosImmediately(targetPage);
+                if (!hadCache && videosData.length === 0) {
+                    document.getElementById('video-container').innerHTML = `
+                        <div class="text-center py-8 space-y-2">
+                            <p class="text-xs text-red-400">${getUiText('fetchErr')}</p>
+                            <button type="button" onclick="fetchVideosFromBackend(${targetPage})" class="bg-slate-800 hover:bg-slate-700 text-yellow-400 text-xs px-3 py-1.5 rounded-lg border border-slate-700">Retry</button>
+                        </div>
+                    `;
+                }
             } finally {
-                hideSplash();
+                hideSplashScreen();
                 openLanguagePopup(false);
             }
         }
 
-        function renderVideos() {
-            const container = document.getElementById("video-container");
-            container.innerHTML = "";
-            if (!videosData.length) {
-                container.innerHTML = `<p class="text-center text-xs text-slate-500 py-10">কোনো ভিডিও নেই।</p>`;
+        async function fetchBotStats() {
+            try {
+                let response = await fetch(`${API_BASE}/api/bot-stats?t=` + Date.now(), { cache: 'no-store' });
+                let stats = await response.json();
+                document.getElementById('stat-total-users').innerText = (stats.total_users || 0) + " জন";
+                document.getElementById('stat-live-users').innerText = (stats.live_users || 0) + " জন";
+                document.getElementById('stat-total-videos').innerText = (stats.total_videos || 0);
+            } catch (err) {
+                document.getElementById('stat-total-users').innerText = "0";
+                document.getElementById('stat-live-users').innerText = "0";
+                document.getElementById('stat-total-videos').innerText = "0";
+            }
+        }
+
+        applyStaticTranslations();
+        renderCachedVideosImmediately(1);
+        fetchVideosFromBackend(currentPage);
+
+        setTimeout(() => { hideSplashScreen(); openLanguagePopup(false); }, 3000);
+
+        function hideSplashScreen() {
+            const splash = document.getElementById('splash-screen');
+            if (splash && splash.style.display !== 'none') {
+                splash.style.opacity = '0';
+                setTimeout(() => splash.style.display = 'none', 500);
+            }
+        }
+
+        async function renderVideos(resolveRemoteThumbs = true) {
+            const container = document.getElementById('video-container');
+            container.innerHTML = '';
+            if (videosData.length === 0) {
+                container.innerHTML = `<p class="text-center text-xs text-slate-500 py-10">${getUiText('emptyVideos')}</p>`;
                 return;
             }
-            videosData.forEach(video => {
-                const thumbs = parseThumbList(video);
-                const imgSrc = thumbs[0] || DEFAULT_THUMB_URL;
-                const views = videoViews[video.id] || 300;
-                const card = document.createElement("div");
+
+            const resolvedList = [];
+            const batchSize = 4;
+            for (let i = 0; i < videosData.length; i += batchSize) {
+                const batch = videosData.slice(i, i + batchSize);
+                const batchResolved = await Promise.all(batch.map(async (video) => {
+                    if (videoViews[video.id] === undefined) videoViews[video.id] = Math.floor(Math.random() * 200) + 300;
+                    const rawThumbs = parseThumbList(video);
+                    let imgList = resolveRemoteThumbs
+                        ? await resolveAllThumbs(video)
+                        : (Array.isArray(video._resolvedThumbs) && video._resolvedThumbs.length > 0 ? video._resolvedThumbs : (rawThumbs.length > 0 ? rawThumbs : [DEFAULT_THUMB_URL]));
+                    if (resolveRemoteThumbs) video._resolvedThumbs = imgList;
+                    return { video, imgList, rawThumbs };
+                }));
+                resolvedList.push(...batchResolved);
+            }
+
+            container.innerHTML = '';
+            resolvedList.forEach(({ video, imgList, rawThumbs }) => {
+                let totalViews = videoViews[video.id];
+                let formattedViews = totalViews > 1000 ? (totalViews / 1000).toFixed(1) + 'k' : totalViews;
+                let safeCaption = encodeURIComponent(video.caption || "");
+
+                const card = document.createElement('div');
                 card.className = "rainbow-border shadow-xl";
                 card.innerHTML = `
                     <div class="bg-[#1e293b] rounded-2xl p-3">
                         <div class="relative cursor-pointer rounded-xl overflow-hidden bg-slate-800 h-48" onclick="openModal('${video.id}')">
-                            <div class="absolute top-2 right-2 bg-black/70 text-yellow-400 px-2 py-0.5 rounded text-[10px] font-bold">${video.parts || "2 Parts"}</div>
-                            <img src="${imgSrc}" class="w-full h-full object-cover" onerror="this.src='${DEFAULT_THUMB_URL}'">
-                            <div class="absolute bottom-2 left-2 bg-black/70 px-2 py-0.5 rounded text-[11px]">👁️ ${views}</div>
+                            <div class="absolute top-2 right-2 bg-black/70 text-yellow-400 px-2 py-0.5 rounded text-[10px] font-bold z-10">${video.parts || '2 Parts'}</div>
+                            ${buildThumbGalleryHtml(imgList, rawThumbs)}
+                            <div class="absolute bottom-2 left-2 bg-black/70 px-2 py-0.5 rounded-md text-[11px] flex items-center space-x-1 text-slate-200 z-10"><span>👁️</span><span>${formattedViews}</span></div>
                         </div>
                         <div class="flex items-center justify-between mt-3">
-                            <p class="text-xs text-slate-200 flex-1 mr-2 cursor-pointer" onclick="openModal('${video.id}')">${video.caption || "ভিডিও পোস্ট"}</p>
-                            <button type="button" onclick="openModal('${video.id}')" class="bg-red-600 px-3 py-1.5 rounded-full text-xs">▶</button>
+                            <div class="flex items-center space-x-2 flex-1 mr-2 cursor-pointer" onclick="openModal('${video.id}')">
+                                <div class="w-6 h-6 rounded-full bg-orange-600 flex items-center justify-center font-bold text-[10px] shrink-0">BD</div>
+                                <p class="text-xs font-medium text-slate-200 leading-relaxed">${video.caption}</p>
+                            </div>
+                            <div class="flex items-center space-x-1.5 shrink-0">
+                                <button type="button" onclick="event.stopPropagation(); shareVideoPost('${video.id}', '${safeCaption}')" title="Share Post" class="bg-slate-800 hover:bg-slate-700 text-cyan-400 w-7 h-7 rounded-full flex items-center justify-center text-xs border border-slate-700 transition">📤</button>
+                                <button type="button" onclick="event.stopPropagation(); openModal('${video.id}')" class="bg-red-600 hover:bg-red-700 w-7 h-7 rounded-full flex items-center justify-center text-white text-xs transition">▶</button>
+                            </div>
                         </div>
-                    </div>`;
+                    </div>
+                `;
                 container.appendChild(card);
             });
+            localStorage.setItem('bd_video_new_bot_views', JSON.stringify(videoViews));
         }
 
         function renderPagination() {
-            const box = document.getElementById("pagination-container");
-            if (totalPages <= 1) return box.classList.add("hidden");
-            box.classList.remove("hidden");
-            document.getElementById("page-info").innerText = `Page ${currentPage} / ${totalPages}`;
-            document.getElementById("prev-btn").disabled = currentPage <= 1;
-            document.getElementById("next-btn").disabled = currentPage >= totalPages;
+            const paginationContainer = document.getElementById('pagination-container');
+            if (totalPages <= 1) { paginationContainer.classList.add('hidden'); return; }
+            paginationContainer.classList.remove('hidden');
+            document.getElementById('page-info').innerText = `${getUiText('pageLabel')} ${currentPage} / ${totalPages}`;
+            document.getElementById('prev-btn').innerText = getUiText('prevBtn');
+            document.getElementById('next-btn').innerText = getUiText('nextBtn');
+            document.getElementById('prev-btn').disabled = isPageLoading || currentPage <= 1;
+            document.getElementById('next-btn').disabled = isPageLoading || currentPage >= totalPages;
         }
 
-        function changePage(dir) {
-            const next = currentPage + dir;
-            if (next >= 1 && next <= totalPages) fetchVideosFromBackend(next);
-        }
-
-        function openModal(id) {
-            currentUnlockedVideoId = id;
-            videoViews[id] = (videoViews[id] || 300) + 1;
-            localStorage.setItem("bd_bot_views", JSON.stringify(videoViews));
-            document.getElementById("modal-content").innerHTML = `
-                <button type="button" onclick="triggerAdsGramUnlock()" class="w-full bg-emerald-600 hover:bg-emerald-700 p-3 rounded-xl text-xs font-bold text-white">
-                    🎬 Watch AdsGram Ad & Unlock Video
-                </button>`;
-            document.getElementById("unlock-modal").classList.remove("hidden");
-        }
-
-        function triggerAdsGramUnlock() {
-            if (!adsgramController) {
-                document.getElementById("unlock-modal").classList.add("hidden");
-                document.getElementById("success-modal").classList.remove("hidden");
-                return;
-            }
-            adsgramController.show()
-                .then(() => {
-                    document.getElementById("unlock-modal").classList.add("hidden");
-                    document.getElementById("success-modal").classList.remove("hidden");
-                })
-                .catch(() => {
-                    alert("বিজ্ঞাপন শেষ না হওয়া পর্যন্ত ভিডিও আনলক হবে না।");
-                });
-        }
-
-        function closeModal() { document.getElementById("unlock-modal").classList.add("hidden"); }
-        function closeSharedPostModal() { document.getElementById("shared-post-modal").classList.add("hidden"); }
-        function closeSuccessModal() { document.getElementById("success-modal").classList.add("hidden"); }
-
-        function sendToTelegramInbox() {
-            const vid = currentUnlockedVideoId || (videosData[0]?.id || "");
-            const url = `https://t.me/${BOT_USERNAME}?start=${vid}`;
-            closeSuccessModal();
-            if (tg?.openTelegramLink) {
-                tg.openTelegramLink(url);
-                tg.close();
-            } else {
-                window.location.href = url;
+        async function changePage(direction) {
+            if (isPageLoading) return;
+            let newPage = currentPage + direction;
+            if (newPage >= 1 && newPage <= totalPages) {
+                isPageLoading = true;
+                currentPage = newPage;
+                renderPagination();
+                document.getElementById('video-container').innerHTML = `<p class="text-center text-xs text-slate-400 py-10">${getUiText('videoLoading')}</p>`;
+                window.scrollTo({ top: 0, behavior: 'smooth' });
+                try { await fetchVideosFromBackend(newPage); } finally { isPageLoading = false; renderPagination(); }
             }
         }
 
         function checkAdminAccess() {
-            const uid = tg?.initDataUnsafe?.user?.id;
-            if (uid && !ADMIN_TELEGRAM_IDS.includes(uid)) return;
-            document.getElementById("admin-modal").classList.remove("hidden");
-            document.getElementById("admin-login-box").classList.remove("hidden");
-            document.getElementById("admin-panel-box").classList.add("hidden");
+            let currentUserId = tg && tg.initDataUnsafe && tg.initDataUnsafe.user ? tg.initDataUnsafe.user.id : null;
+            if (ADMIN_TELEGRAM_IDS.length > 0 && currentUserId && !ADMIN_TELEGRAM_IDS.includes(currentUserId)) return;
+            document.getElementById('admin-modal').classList.remove('hidden');
+            document.getElementById('admin-login-box').classList.remove('hidden');
+            document.getElementById('admin-panel-box').classList.add('hidden');
+            document.getElementById('admin-pass').value = '';
         }
-        function closeAdminModal() { document.getElementById("admin-modal").classList.add("hidden"); }
+
+        function closeAdminModal() { document.getElementById('admin-modal').classList.add('hidden'); }
+
         function checkAdminPassword() {
-            if (document.getElementById("admin-pass").value === "17906780Ss") {
-                document.getElementById("admin-login-box").classList.add("hidden");
-                document.getElementById("admin-panel-box").classList.remove("hidden");
+            if (document.getElementById('admin-pass').value === "17906780Ss") {
+                document.getElementById('admin-login-box').classList.add('hidden');
+                document.getElementById('admin-panel-box').classList.remove('hidden');
+                const channelInput = document.getElementById('target-channel-id');
+                if (channelInput) { channelInput.value = getSavedChannelId(); channelInput.onchange = saveChannelInputValue; }
+                const statusEl = document.getElementById('channel-post-status');
+                if (statusEl) statusEl.innerText = '';
                 fetchBotStats();
                 renderAdminVideoList();
             } else {
-                alert("ভুল পাসওয়ার্ড!");
+                alert("ভুল পাসওয়ার্ড! সঠিক পাসওয়ার্ড দিন।");
             }
         }
 
-        async function fetchBotStats() {
-            const res = await fetch(`${API_BASE}/api/bot-stats?t=${Date.now()}`);
-            const s = await res.json();
-            document.getElementById("stat-total-users").innerText = s.total_users || 0;
-            document.getElementById("stat-live-users").innerText = s.live_users || 0;
-            document.getElementById("stat-total-videos").innerText = s.total_videos || 0;
-        }
+        async function postVideoToChannel(videoId, btnElement = null) {
+            const channelId = saveChannelInputValue();
+            const statusEl = document.getElementById('channel-post-status');
+            if (!channelId) { alert("দয়া করে চ্যানেল বা গ্রুপের @username অথবা -100... Chat ID দিন!"); return; }
 
-        async function addNewVideo() {
-            const fileId = document.getElementById("inp-videourl").value.trim();
-            if (!fileId) return alert("Telegram Video File ID দিন!");
-            const thumbs = document.getElementById("inp-thumb").value.split(/[\n,]+/).map(s => s.trim()).filter(Boolean);
-            const res = await fetch(`${API_BASE}/api/save-video`, {
-                method: "POST",
-                headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({
-                    id: Date.now().toString(),
-                    file_id: fileId,
-                    video_file_id: fileId,
-                    caption: document.getElementById("inp-caption").value.trim() || "🔥 প্রিমিয়াম ভিডিও!",
-                    ad_link: document.getElementById("inp-adurl").value.trim(),
-                    parts: document.getElementById("inp-parts").value.trim() || "2 Parts",
-                    thumbs
-                })
-            });
-            const data = await res.json();
-            if (data.status === "success") {
-                alert("সেভ হয়েছে!");
-                fetchVideosFromBackend(1);
-                fetchBotStats();
-            }
-        }
+            const originalText = btnElement ? btnElement.innerText : "Post to Channel";
+            if (btnElement) { btnElement.disabled = true; btnElement.innerText = "Posting..."; }
+            if (statusEl) { statusEl.innerText = `${channelId}-এ পোস্ট পাঠানো হচ্ছে...`; statusEl.className = "text-[11px] text-yellow-400"; }
 
-        function renderAdminVideoList() {
-            const box = document.getElementById("admin-video-list");
-            box.innerHTML = "";
-            videosData.forEach(v => {
-                const row = document.createElement("div");
-                row.className = "flex items-center justify-between bg-slate-900 p-2 rounded text-[11px]";
-                row.innerHTML = `
-                    <span class="truncate mr-2">${v.caption}</span>
-                    <div class="flex space-x-1 shrink-0">
-                        <button onclick="postToChannel('${v.id}')" class="bg-cyan-600 px-2 py-1 rounded">Post</button>
-                        <button onclick="deleteVideo('${v.id}')" class="bg-red-600 px-2 py-1 rounded">Del</button>
-                    </div>`;
-                box.appendChild(row);
-            });
-        }
-
-        async function postToChannel(videoId) {
-            const channelId = document.getElementById("target-channel-id").value.trim() || "@bd_video_new_bot";
-            const res = await fetch(`${API_BASE}/api/post-to-channel`, {
-                method: "POST",
-                headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({ video_id: videoId, channel_id: channelId })
-            });
-            const data = await res.json();
-            alert(data.message || "Done");
-        }
-
-        async function deleteVideo(id) {
-            const res = await fetch(`${API_BASE}/api/delete-video/${encodeURIComponent(id)}`, { method: "DELETE" });
-            const data = await res.json();
-            if (data.status === "success") {
-                fetchVideosFromBackend(currentPage);
-                fetchBotStats();
+            try {
+                const response = await fetch(`${API_BASE}/api/post-to-channel`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ video_id: String(videoId), channel_id: channelId })
+                });
+                const resJson = await response.json();
+                if (response.ok && resJson.status === "success") {
+                    if (statusEl) { statusEl.innerText = `✅ ${channelId}-এ পোস্ট সফল হয়েছে!`; statusEl.className = "text-[11px] text-emerald-400"; }
+                    alert(`✅ ${channelId}-এ পোস্ট পাঠানো হয়েছে!`);
+                } else {
+                    const errMsg = resJson.message || "পোস্ট পাঠানো যায়নি!";
+                    if (statusEl) { statusEl.innerText = `❌ ত্রুটি: ${errMsg}`; statusEl.className = "text-[11px] text-red-400"; }
+                    alert(`❌ পোস্ট পাঠানো যায়নি:\n${errMsg}`);
+                }
+            } catch (err) {
+                if (statusEl) { statusEl.innerText = "❌ সার্ভারের সাথে সংযোগ স্থাপন করা যায়নি!"; statusEl.className = "text-[11px] text-red-400"; }
+                alert("❌ সার্ভারের সাথে সংযোগ স্থাপন করা যায়নি!");
+            } finally {
+                if (btnElement) { btnElement.disabled = false; btnElement.innerText = originalText; }
             }
         }
 
         async function sendBroadcast() {
-            const msg = document.getElementById("broadcast-msg").value.trim();
-            if (!msg) return;
-            const res = await fetch(`${API_BASE}/api/broadcast`, {
-                method: "POST",
-                headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({ message: msg, photo_url: document.getElementById("broadcast-photo").value.trim() })
-            });
-            const data = await res.json();
-            document.getElementById("broadcast-status").innerText = `Sent: ${data.sent || 0}`;
+            if (isSendingBroadcast) return;
+            let photoUrl = normalizeImageInput(document.getElementById('broadcast-photo').value);
+            let message = document.getElementById('broadcast-msg').value.trim();
+            let statusEl = document.getElementById('broadcast-status');
+            let btnEl = document.getElementById('broadcast-send-btn');
+
+            if (!message) { statusEl.innerText = "দয়া করে ঘোষণা বা টেক্সট লিখুন!"; statusEl.className = "text-center text-[11px] mt-1 text-red-400"; return; }
+
+            isSendingBroadcast = true;
+            if (btnEl) { btnEl.disabled = true; btnEl.innerText = "পাঠানো হচ্ছে..."; }
+            statusEl.innerText = "পাঠানো হচ্ছে, অপেক্ষা করুন...";
+            statusEl.className = "text-center text-[11px] mt-1 text-yellow-400";
+
+            const broadcastId = "bc_" + Date.now() + "_" + Math.random().toString(36).slice(2, 8);
+            try {
+                let response = await fetch(`${API_BASE}/api/broadcast`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ message, photo_url: photoUrl, broadcast_id: broadcastId })
+                });
+                let resJson = await response.json();
+                if (response.ok && resJson.status === "success") {
+                    statusEl.innerText = `✅ সফলভাবে ${resJson.sent || 0} জনের কাছে একবার করে পাঠানো হয়েছে!`;
+                    statusEl.className = "text-center text-[11px] mt-1 text-emerald-400";
+                    document.getElementById('broadcast-msg').value = '';
+                    document.getElementById('broadcast-photo').value = '';
+                } else {
+                    statusEl.innerText = "ত্রুটি: " + (resJson.message || "পাঠানো যায়নি");
+                    statusEl.className = "text-center text-[11px] mt-1 text-red-400";
+                }
+            } catch (err) {
+                statusEl.innerText = "সার্ভারের সাথে সংযোগ স্থাপন করা যায়নি!";
+                statusEl.className = "text-center text-[11px] mt-1 text-red-400";
+            } finally {
+                isSendingBroadcast = false;
+                if (btnEl) { btnEl.disabled = false; btnEl.innerText = "সবার কাছে পাঠান 🚀"; }
+            }
         }
 
-        applyLangBadge();
-        fetchVideosFromBackend(1);
+        async function addNewVideo() {
+            let thumbRaw = document.getElementById('inp-thumb').value.trim();
+            let thumbList = thumbRaw.split(/[\n,]+/).map(t => normalizeImageInput(t)).filter(Boolean).slice(0, 5);
+            let caption = document.getElementById('inp-caption').value.trim();
+            let fileId = document.getElementById('inp-videourl').value.trim();
+            let adUrl = document.getElementById('inp-adurl').value.trim();
+            let parts = document.getElementById('inp-parts').value.trim();
+            let videoId = Date.now().toString();
+
+            if (!fileId) { alert("দয়া করে টেলিগ্রাম ভিডিও ফাইল আইডি (File ID) দিন!"); return; }
+            if (!adUrl) { alert("দয়া করে অ্যাডস্টেরা ডাইরেক্ট লিংক দিন!"); return; }
+
+            let finalThumbs = thumbList.length > 0 ? thumbList : [DEFAULT_THUMB_URL];
+            let newVideo = {
+                id: videoId,
+                parts: parts || "2 Parts",
+                thumbnail: finalThumbs[0],
+                thumbs: finalThumbs,
+                caption: caption || "নিউ ভাইরাল ভিডিও 💋",
+                file_id: fileId,
+                video_file_id: fileId,
+                ad_link: adUrl,
+                thumb_link: finalThumbs[0]
+            };
+
+            try {
+                let response = await fetch(`${API_BASE}/api/save-video`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(newVideo)
+                });
+                let resJson = await response.json().catch(() => ({}));
+                if (response.ok && resJson.status === "success") {
+                    alert("সফলভাবে নতুন ভিডিও সার্ভারে ও মিনি এপে যুক্ত হয়েছে!");
+                    document.getElementById('inp-thumb').value = '';
+                    document.getElementById('inp-caption').value = '';
+                    document.getElementById('inp-videourl').value = '';
+                    document.getElementById('inp-adurl').value = '';
+                    clearAllPageCaches();
+                    await fetchVideosFromBackend(1);
+                    await fetchBotStats();
+                } else {
+                    alert("আপলোড ব্যর্থ হয়েছে: " + (resJson.message || `HTTP ${response.status}`));
+                }
+            } catch (err) {
+                alert("সার্ভারের সাথে সংযোগ স্থাপন করা যায়নি: " + err.message);
+            }
+        }
+
+        function renderAdminVideoList() {
+            const listContainer = document.getElementById('admin-video-list');
+            listContainer.innerHTML = '';
+            if (videosData.length === 0) { listContainer.innerHTML = `<p class="text-[11px] text-slate-500">কোনো ভিডিও নেই।</p>`; return; }
+            videosData.forEach(video => {
+                const thumbs = parseThumbList(video);
+                let listImg = (thumbs[0] && (thumbs[0].startsWith("http://") || thumbs[0].startsWith("https://")))
+                    ? thumbs[0] : (imageUrlCache[thumbs[0]] || DEFAULT_THUMB_URL);
+                const item = document.createElement('div');
+                item.className = "flex items-center justify-between bg-slate-900 p-2 rounded-lg border border-slate-800 gap-2";
+                item.innerHTML = `
+                    <div class="flex items-center space-x-2 overflow-hidden flex-1">
+                        <img src="${listImg}" class="w-8 h-8 rounded object-cover shrink-0" onerror="if(this.src!=='${DEFAULT_THUMB_URL}'){this.src='${DEFAULT_THUMB_URL}';}">
+                        <p class="text-[11px] text-slate-300 truncate">${video._originalCaption || video.caption} (${thumbs.length || 1} img)</p>
+                    </div>
+                    <div class="flex items-center space-x-1 shrink-0">
+                        <button type="button" onclick="postVideoToChannel('${video.id}', this)" class="bg-cyan-600 hover:bg-cyan-700 text-white px-2 py-1 rounded text-[10px] transition">Post to Channel</button>
+                        <button type="button" onclick="deleteVideo('${video.id}')" class="bg-red-600 hover:bg-red-700 text-white px-2 py-1 rounded text-[10px] transition">ডিলিট</button>
+                    </div>
+                `;
+                listContainer.appendChild(item);
+            });
+        }
+
+        async function deleteVideo(id) {
+            if (confirm("এই ভিডিওটি কি সত্যি ডিলিট করতে চান?")) {
+                try {
+                    let response = await fetch(`${API_BASE}/api/delete-video/${encodeURIComponent(id)}`, { method: 'DELETE' });
+                    let resJson = await response.json().catch(() => ({}));
+                    if (response.ok && resJson.status === "success") {
+                        alert("ভিডিও সফলভাবে ডিলিট করা হয়েছে!");
+                        videosData = videosData.filter(v => String(v.id) !== String(id));
+                        clearAllPageCaches();
+                        await renderVideos(false);
+                        renderAdminVideoList();
+                        await fetchBotStats();
+                    } else {
+                        alert("ডিলিট করা যায়নি: " + (resJson.message || "ভিডিও পাওয়া যায়নি"));
+                    }
+                } catch (err) {
+                    alert("সার্ভারের সাথে সংযোগ স্থাপন করা যায়নি!");
+                }
+            }
+        }
+
+        function openModal(id) {
+            applyStaticTranslations();
+            currentUnlockedVideoId = id;
+            videoViews[id] = (videoViews[id] !== undefined) ? videoViews[id] + 1 : 300;
+            localStorage.setItem('bd_video_new_bot_views', JSON.stringify(videoViews));
+
+            const video = videosData.find(v => v.id == id);
+            currentAdUrl = video ? video.ad_link : "https://pl31154034.profitablecaterpanetwork.com/82/2a/84/822a8441faf0c6e471f49615a9d36232";
+
+            document.getElementById('modal-content').innerHTML = `
+                <button onclick="openAdTimerModal()" class="w-full bg-slate-800 hover:bg-slate-700 border border-slate-600 p-3 rounded-xl flex items-center justify-between text-xs text-white transition">
+                    <span class="flex items-center space-x-2"><span>📥</span><span>${getUiText('partBtn')}</span></span>
+                    <span class="bg-emerald-600/30 text-emerald-400 p-1 rounded">🔒</span>
+                </button>
+            `;
+            document.getElementById('unlock-modal').classList.remove('hidden');
+        }
+
+        function closeModal() { document.getElementById('unlock-modal').classList.add('hidden'); }
+
+        function openAdTimerModal() {
+            applyStaticTranslations();
+            document.getElementById('unlock-modal').classList.add('hidden');
+            document.getElementById('ad-link-btn').href = currentAdUrl;
+            document.getElementById('timer-status').innerHTML = getUiText('adWaitStatus');
+            document.getElementById('timer-status').className = "text-xs text-yellow-400 font-semibold";
+            document.getElementById('ad-timer-modal').classList.remove('hidden');
+        }
+
+        function startAdTimer() {
+            window.open(currentAdUrl, '_blank');
+            adStartTime = Date.now();
+            isWaitingForAd = true;
+            let timeLeft = 10;
+            const statusBox = document.getElementById('timer-status');
+            if (timerInterval) clearInterval(timerInterval);
+
+            timerInterval = setInterval(() => {
+                timeLeft--;
+                if (timeLeft > 0) {
+                    statusBox.innerHTML = getUiText('adCountdown', { sec: timeLeft });
+                    statusBox.className = "text-xs text-yellow-400 font-semibold";
+                } else {
+                    clearInterval(timerInterval);
+                    statusBox.innerHTML = getUiText('adDone');
+                    statusBox.className = "text-xs text-emerald-400 font-semibold";
+                }
+            }, 1000);
+        }
+
+        document.addEventListener("visibilitychange", function() {
+            if (!document.hidden && isWaitingForAd) {
+                let elapsedTime = (Date.now() - adStartTime) / 1000;
+                if (timerInterval) clearInterval(timerInterval);
+                isWaitingForAd = false;
+                document.getElementById('ad-timer-modal').classList.add('hidden');
+                if (elapsedTime < 10) {
+                    alert(getUiText('adShortAlert'));
+                    document.getElementById('unlock-modal').classList.remove('hidden');
+                } else {
+                    document.getElementById('success-modal').classList.remove('hidden');
+                }
+            }
+        });
+
+        function closeAdModalEarly() {
+            if (timerInterval) clearInterval(timerInterval);
+            isWaitingForAd = false;
+            document.getElementById('ad-timer-modal').classList.add('hidden');
+        }
+
+        function closeSuccessModal() { document.getElementById('success-modal').classList.add('hidden'); }
+
+        function sendToTelegramInbox() {
+            let videoIdToSent = currentUnlockedVideoId || (videosData.length > 0 ? videosData[0].id : "");
+            let targetUrl = `https://t.me/${BOT_USERNAME}?start=${videoIdToSent}`;
+
+            document.getElementById('success-modal').classList.add('hidden');
+            document.getElementById('unlock-modal').classList.add('hidden');
+            document.getElementById('ad-timer-modal').classList.add('hidden');
+
+            if (tg && typeof tg.openTelegramLink === 'function') {
+                tg.openTelegramLink(targetUrl);
+                tg.close();
+            } else if (tg && typeof tg.close === 'function') {
+                window.open(targetUrl, '_blank');
+                tg.close();
+            } else {
+                window.location.href = targetUrl;
+            }
+        }
     </script>
+
+    <script data-cfasync="false" src="https://biomanos.org/14/34a556d069784d780ce94135f106eb95"></script>
+    <script data-cfasync="false" src="https://benchform.org/1/1e185f566d7313716dd44d1baa3a595b"></script>
+
 </body>
 </html>
