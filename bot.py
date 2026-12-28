@@ -17,11 +17,19 @@ except Exception:
 app = Flask(__name__)
 CORS(app)
 
-MONGO_URI = os.environ.get(
-    "MONGO_URI",
-    "mongodb+srv://bdvideo:17906780Ss@cluster0.eawtv2c.mongodb.net/my_video_bot_db?retryWrites=true&w=majority",
+DEFAULT_MONGO_URI = (
+    "mongodb+srv://bdvideo:17906780Ss@cluster0.eawtv2c.mongodb.net/"
+    "my_video_bot_db?retryWrites=true&w=majority"
 )
-client = MongoClient(MONGO_URI, serverSelectionTimeoutMS=5000, connectTimeoutMS=5000)
+raw_uri = os.environ.get("MONGO_URI", DEFAULT_MONGO_URI).strip()
+clean_uri = raw_uri.split("?")[0] + "?retryWrites=true&w=majority" if raw_uri else DEFAULT_MONGO_URI
+
+client = MongoClient(
+    clean_uri,
+    w="majority",
+    serverSelectionTimeoutMS=5000,
+    connectTimeoutMS=5000,
+)
 db = client["my_video_bot_db"]
 videos_collection = db["videos"]
 users_collection = db["users"]
@@ -29,8 +37,8 @@ broadcast_logs_collection = db["broadcast_logs"]
 channel_settings_collection = db["channel_settings"]
 
 DEFAULT_THUMB_URL = "https://files.catbox.moe/ltjvrt.png"
-BOT_USERNAME = os.environ.get("BOT_USERNAME", "bd_video_new_bot").lstrip("@")
-WEB_APP_URL = os.environ.get("WEB_APP_URL", "https://sobujvaii.github.io/bd-video-bot/")
+BOT_USERNAME = os.environ.get("BOT_USERNAME", "bd_video_new_bot").lstrip("@").strip()
+WEB_APP_URL = os.environ.get("WEB_APP_URL", "https://sobujvaii.github.io/bd-video-bot/").strip()
 ADMIN_TELEGRAM_IDS = [8326665891, 8518594452]
 
 SUPPORTED_LANGS = {
@@ -767,7 +775,7 @@ def run_web():
     app.run(host="0.0.0.0", port=port)
 
 
-BOT_TOKEN = os.environ.get("BOT_TOKEN", "9154423566:AAED6x11f3xqkqQTxrMFxafVGq4Gg7IcEWk")
+BOT_TOKEN = os.environ.get("BOT_TOKEN", "9154423566:AAED6x11f3xqkqQTxrMFxafVGq4Gg7IcEWk").strip()
 bot = telebot.TeleBot(BOT_TOKEN, threaded=True, num_threads=16)
 
 
