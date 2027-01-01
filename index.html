@@ -1,839 +1,739 @@
-import os
-import threading
-import time
-import urllib.parse
-from datetime import datetime, timedelta
-import telebot
-from telebot import types
-from flask import Flask, request, jsonify
-from flask_cors import CORS
-from pymongo import MongoClient
-
-try:
-    from deep_translator import GoogleTranslator
-except Exception:
-    GoogleTranslator = None
-
-app = Flask(__name__)
-CORS(app)
-
-
-def _build_clean_mongo_uri():
-    raw = (os.environ.get("MONGO_URI") or "").replace("\r", "").replace("\n", "").strip()
-    if not raw:
-        raise RuntimeError("MONGO_URI environment variable is missing!")
-    base_uri = raw.split("?", 1)[0].strip()
-    return f"{base_uri}?retryWrites=true&w=majority"
-
-
-MONGO_URI = _build_clean_mongo_uri()
-client = MongoClient(
-    MONGO_URI,
-    serverSelectionTimeoutMS=5000,
-    connectTimeoutMS=5000,
-)
-db = client["my_video_bot_db"]
-videos_collection = db["videos"]
-users_collection = db["users"]
-broadcast_logs_collection = db["broadcast_logs"]
-channel_settings_collection = db["channel_settings"]
-
-DEFAULT_THUMB_URL = "https://files.catbox.moe/ltjvrt.png"
-BOT_USERNAME = os.environ.get("BOT_USERNAME", "bd_video_new_bot").lstrip("@").strip()
-WEB_APP_URL = os.environ.get("WEB_APP_URL", "https://sobujvaii.github.io/bd-video-bot/").strip()
-ADMIN_TELEGRAM_IDS = [8326665891, 8518594452]
-
-BOT_TOKEN = (os.environ.get("BOT_TOKEN") or "").replace("\r", "").replace("\n", "").strip()
-if not BOT_TOKEN:
-    raise RuntimeError("BOT_TOKEN environment variable is missing!")
-bot = telebot.TeleBot(BOT_TOKEN, threaded=True, num_threads=16)
-
-SUPPORTED_LANGS = {
-    "bn": "🇧🇩 বাংলা",
-    "en": "🇺🇸 English",
-    "ru": "🇷🇺 Русский",
-    "ko": "🇰🇷 한국어",
-}
-DEFAULT_LANG = "bn"
-
-UI_TEXT = {
-    "bn": {
-        "choose_lang": "🌐 স্বাগতম! অনুগ্রহ করে আপনার পছন্দের ভাষা সিলেক্ট করুন:\n\nআপনি যে ভাষা সিলেক্ট করবেন, বটের সমস্ত লেখা ও ভিডিওর ক্যাপশন সেই ভাষায় থাকবে।",
-        "lang_saved": "✅ আপনার ভাষা **বাংলা** হিসেবে সেভ করা হয়েছে।",
-        "welcome": (
-            "🔥 স্বাগতম BD Video New Bot প্রিমিয়াম জোনে! 🔥\n\n"
-            "🤫 আপনার কাঙ্ক্ষিত ভিডিওগুলোর আনলিমিটেড অ্যাক্সেস এখন আপনার হাতের মুঠোয়!\n\n"
-            "👇 দেরি না করে নিচের মেনু থেকে অ্যাপটি ওপেন করুন! 👇"
-        ),
-        "watch_web_app": "🎬 Watch Now (Web App)",
-        "change_lang": "🌐 ভাষা পরিবর্তন (Language)",
-        "watch_full_ad": "🎬 Watch Full Video / Sponsor",
-        "main_channel": "📢 Main Channel",
-        "channel_alert": "📢 এটি আমাদের অফিসিয়াল চ্যানেল!",
-        "auto_delete_note": "⏳ ১৫ মিনিট পর আপনার ইনবক্স থেকে ভিডিওটি অটোমেটিক ডিলিট হয়ে যাবে।",
-        "default_caption": "🔥 প্রিমিয়াম ভিডিও!",
-        "send_err": "⚠️ ভিডিও পাঠাতে সমস্যা হয়েছে: {err}",
-        "not_found": "⚠️ দুঃখিত! এই ভিডিওটির ডেটা সার্ভারে পাওয়া যায়নি।",
-        "invalid_lang": "⚠️ ভুল ভাষা নির্বাচন করা হয়েছে।",
-    },
-    "en": {
-        "choose_lang": "🌐 Welcome! Please select your preferred language:\n\nAll bot messages, buttons, and video captions will stay in the language you choose.",
-        "lang_saved": "✅ Your language has been set to **English**.",
-        "welcome": (
-            "🔥 Welcome to BD Video New Bot Premium Zone! 🔥\n\n"
-            "🤫 Unlimited access to your desired videos is now right at your fingertips!\n\n"
-            "👇 Open the app from the menu below without delay! 👇"
-        ),
-        "watch_web_app": "🎬 Watch Now (Web App)",
-        "change_lang": "🌐 Change Language",
-        "watch_full_ad": "🎬 Watch Full Video / Sponsor",
-        "main_channel": "📢 Main Channel",
-        "channel_alert": "📢 This is our official channel!",
-        "auto_delete_note": "⏳ This video will be automatically deleted from your inbox after 15 minutes.",
-        "default_caption": "🔥 Premium Video!",
-        "send_err": "⚠️ Failed to send video: {err}",
-        "not_found": "⚠️ Sorry! Data for this video was not found on the server.",
-        "invalid_lang": "⚠️ Invalid language selection.",
-    },
-    "ru": {
-        "choose_lang": "🌐 Добро пожаловать! Выберите предпочитаемый язык:\n\nВсе сообщения, кнопки и подписи к видео в боте будут на выбранном вами языке.",
-        "lang_saved": "✅ Язык изменён на **Русский**.",
-        "welcome": (
-            "🔥 Добро пожаловать в премиум-зону BD Video New Bot! 🔥\n\n"
-            "🤫 Неограниченный доступ к нужным видео теперь всегда под рукой!\n\n"
-            "👇 Откройте приложение через меню ниже! 👇"
-        ),
-        "watch_web_app": "🎬 Watch Now (Web App)",
-        "change_lang": "🌐 Сменить язык",
-        "watch_full_ad": "🎬 Watch Full Video / Sponsor",
-        "main_channel": "📢 Main Channel",
-        "channel_alert": "📢 Это наш официальный канал!",
-        "auto_delete_note": "⏳ Через 15 минут видео будет автоматически удалено из вашего чата.",
-        "default_caption": "🔥 Премиум-видео!",
-        "send_err": "⚠️ Не удалось отправить видео: {err}",
-        "not_found": "⚠️ Извините! Данные этого видео не найдены на сервере.",
-        "invalid_lang": "⚠️ Неверный выбор языка.",
-    },
-    "ko": {
-        "choose_lang": "🌐 환영합니다! 선호하는 언어를 선택해 주세요:\n\n선택한 언어로 봇의 모든 안내와 영상 캡션이 동일하게 표시됩니다.",
-        "lang_saved": "✅ 언어가 **한국어**로 설정되었습니다.",
-        "welcome": (
-            "🔥 BD Video New Bot 프리미엄 공간에 오신 것을 환영합니다! 🔥\n\n"
-            "🤫 원하는 영상들을 이제 언제든 제한 없이 만나보세요!\n\n"
-            "👇 아래 메뉴에서 앱을 바로 열어보세요! 👇"
-        ),
-        "watch_web_app": "🎬 Watch Now (Web App)",
-        "change_lang": "🌐 언어 변경",
-        "watch_full_ad": "🎬 Watch Full Video / Sponsor",
-        "main_channel": "📢 Main Channel",
-        "channel_alert": "📢 공식 채널입니다!",
-        "auto_delete_note": "⏳ 15분 후에 받은 메시지함에서 영상이 자동으로 삭제됩니다.",
-        "default_caption": "🔥 프리미엄 영상!",
-        "send_err": "⚠️ 영상 전송 중 오류가 발생했습니다: {err}",
-        "not_found": "⚠️ 죄송합니다! 서버에서 해당 영상 데이터를 찾을 수 없습니다.",
-        "invalid_lang": "⚠️ 잘못된 언어 선택입니다.",
-    },
-}
-
-_CAPTION_MEM_CACHE = {}
-_IMAGE_URL_CACHE = {}
-_BROADCAST_LOCK = threading.Lock()
-_ACTIVE_BROADCAST_KEYS = set()
-
-
-def get_lang(lang_code):
-    return lang_code if lang_code in SUPPORTED_LANGS else DEFAULT_LANG
-
-
-def tr(lang_code, key, **kwargs):
-    lang = get_lang(lang_code)
-    text = UI_TEXT.get(lang, UI_TEXT[DEFAULT_LANG]).get(key, UI_TEXT[DEFAULT_LANG].get(key, ""))
-    return text.format(**kwargs) if kwargs else text
-
-
-def get_user_lang(user_id):
-    doc = users_collection.find_one({"user_id": user_id}, {"lang": 1})
-    if doc and doc.get("lang") in SUPPORTED_LANGS:
-        return doc["lang"]
-    return None
-
-
-def set_user_lang(user_id, lang_code):
-    lang = get_lang(lang_code)
-    users_collection.update_one(
-        {"user_id": user_id},
-        {"$set": {"user_id": user_id, "lang": lang, "last_active": datetime.utcnow()}},
-        upsert=True,
-    )
-    return lang
-
-
-def _save_caption_cache(vid_key, lang, text):
-    try:
-        videos_collection.update_one({"id": vid_key}, {"$set": {f"translated_captions.{lang}": text}})
-    except Exception:
-        pass
-
-
-def get_localized_video_caption(video_doc, lang_code):
-    lang = get_lang(lang_code)
-    raw_caption = (video_doc or {}).get("caption") or tr(lang, "default_caption")
-    if lang == "bn":
-        return raw_caption
-
-    cached_map = (video_doc or {}).get("translated_captions") or {}
-    if lang in cached_map and cached_map[lang]:
-        return cached_map[lang]
-
-    mem_key = f"{lang}:{raw_caption}"
-    if mem_key in _CAPTION_MEM_CACHE:
-        return _CAPTION_MEM_CACHE[mem_key]
-
-    if GoogleTranslator is None:
-        return raw_caption
-
-    try:
-        translated = GoogleTranslator(source="auto", target=lang).translate(raw_caption)
-        if translated and translated.strip():
-            final_caption = translated.strip()
-            _CAPTION_MEM_CACHE[mem_key] = final_caption
-            vid_key = (video_doc or {}).get("id")
-            if vid_key:
-                threading.Thread(
-                    target=_save_caption_cache,
-                    args=(vid_key, lang, final_caption),
-                    daemon=True,
-                ).start()
-            return final_caption
-    except Exception as e:
-        print(f"Caption translation error ({lang}): {e}")
-
-    return raw_caption
-
-
-def normalize_url_or_id(raw_val):
-    s = str(raw_val or "").strip()
-    if s.startswith("http://") or s.startswith("https://"):
-        return s
-    if s.startswith("t.me/") or s.startswith("www.") or s.startswith("files.catbox.moe/"):
-        return "https://" + s.lstrip("/")
-    return s
-
-
-def resolve_media_input(media_val, fallback_url=DEFAULT_THUMB_URL):
-    raw = normalize_url_or_id(media_val)
-    if not raw:
-        return fallback_url
-    if raw.startswith("http://") or raw.startswith("https://"):
-        return raw
-    cached = _IMAGE_URL_CACHE.get(raw)
-    if cached and (time.time() - cached["ts"] < 3000):
-        return cached["url"]
-    try:
-        file_info = bot.get_file(raw)
-        if file_info and getattr(file_info, "file_path", None):
-            resolved = f"https://api.telegram.org/file/bot{BOT_TOKEN}/{file_info.file_path}"
-            _IMAGE_URL_CACHE[raw] = {"url": resolved, "ts": time.time()}
-            return resolved
-    except Exception as e:
-        print(f"Media resolve error for {raw}: {e}")
-    return raw
-
-
-def _extract_thumbs_list(req_data, video_doc=None):
-    raw_list = (req_data or {}).get("thumbs")
-    if isinstance(raw_list, list) and len(raw_list) > 0:
-        cleaned = [normalize_url_or_id(x) for x in raw_list if str(x or "").strip()]
-        if cleaned:
-            return cleaned[:5]
-
-    doc_list = (video_doc or {}).get("thumbs")
-    if isinstance(doc_list, list) and len(doc_list) > 0:
-        cleaned_doc = [normalize_url_or_id(x) for x in doc_list if str(x or "").strip()]
-        if cleaned_doc:
-            return cleaned_doc[:5]
-
-    raw_single = (
-        (req_data or {}).get("thumb_link")
-        or (req_data or {}).get("thumbnail")
-        or (video_doc or {}).get("thumb_link")
-        or (video_doc or {}).get("thumbnail")
-        or ""
-    )
-    parts = [normalize_url_or_id(p) for p in str(raw_single).replace("\n", ",").split(",") if p.strip()]
-    return parts[:5] if parts else [DEFAULT_THUMB_URL]
-
-
-def normalize_target_chat(raw_chat):
-    s = str(raw_chat or "").strip()
-    if not s:
-        return ""
-    if s.startswith("https://") or s.startswith("http://"):
-        parsed = urllib.parse.urlparse(s)
-        host = (parsed.netloc or "").lower()
-        path = (parsed.path or "").strip("/")
-        if "t.me" in host or "telegram.me" in host or "telegram.dog" in host:
-            if path.startswith("c/"):
-                parts = path.split("/")
-                if len(parts) >= 2 and parts[1].isdigit():
-                    return int(f"-100{parts[1]}")
-            if path and not path.startswith("+") and not path.lower().startswith("joinchat"):
-                username = path.split("/")[0].lstrip("@").strip()
-                if username:
-                    return "@" + username
-    if "t.me/" in s:
-        tail = s.split("t.me/", 1)[1].strip("/").split("/")[0].strip()
-        if tail.startswith("c/"):
-            c_parts = s.split("t.me/c/", 1)[1].strip("/").split("/")
-            if c_parts and c_parts[0].isdigit():
-                return int(f"-100{c_parts[0]}")
-        if tail and not tail.startswith("+") and not tail.lower().startswith("joinchat"):
-            return "@" + tail.lstrip("@")
-    if s.startswith("@"):
-        clean_user = s[1:].strip()
-        return "@" + clean_user if clean_user else ""
-    if s.lstrip("-").isdigit():
-        num_val = int(s)
-        if num_val > 0 and len(s) >= 10:
-            return int(f"-100{num_val}")
-        return num_val
-    return "@" + s.lstrip("@")
-
-
-def prepare_and_verify_chat(raw_target):
-    normalized = normalize_target_chat(raw_target)
-    if not normalized:
-        raise ValueError("চ্যানেল বা গ্রুপের @username, t.me লিংক অথবা Chat ID দিন!")
-    candidates = [normalized]
-    if isinstance(normalized, int) and normalized > 0:
-        candidates.append(int(f"-100{normalized}"))
-    elif isinstance(normalized, str) and normalized.isdigit():
-        num = int(normalized)
-        candidates.extend([num, int(f"-100{num}")])
-    last_err = None
-    for cand in candidates:
-        try:
-            chat_obj = bot.get_chat(cand)
-            return getattr(chat_obj, "id", cand), chat_obj
-        except Exception as err:
-            last_err = err
-    raise last_err if last_err else RuntimeError("Chat not found")
-
-
-def build_language_keyboard():
-    markup = types.InlineKeyboardMarkup(row_width=2)
-    buttons = [
-        types.InlineKeyboardButton(label, callback_data=f"set_lang:{code}")
-        for code, label in SUPPORTED_LANGS.items()
-    ]
-    markup.add(*buttons)
-    return markup
-
-
-def build_main_menu_keyboard(lang_code):
-    lang = get_lang(lang_code)
-    web_app_url_with_lang = f"{WEB_APP_URL}?lang={lang}"
-    markup = types.InlineKeyboardMarkup(row_width=1)
-    markup.add(types.InlineKeyboardButton(tr(lang, "watch_web_app"), web_app=types.WebAppInfo(url=web_app_url_with_lang)))
-    markup.add(types.InlineKeyboardButton(tr(lang, "change_lang"), callback_data="change_lang_menu"))
-    return markup
-
-
-def _send_single_notice_to_user(uid, broadcast_text, photo_input, markup):
-    clean_photo = normalize_url_or_id(photo_input)
-    if clean_photo:
-        for p_target in [clean_photo, resolve_media_input(clean_photo, fallback_url="")]:
-            if not p_target:
-                continue
-            try:
-                bot.send_photo(uid, photo=p_target, caption=broadcast_text, reply_markup=markup)
-                return True
-            except Exception:
-                continue
-    bot.send_message(uid, broadcast_text, reply_markup=markup)
-    return True
-
-
-def _run_unique_broadcast(broadcast_text, photo_input, broadcast_id):
-    dedup_key = f"{broadcast_id}:{broadcast_text.strip()}:{str(photo_input or '').strip()}"
-    with _BROADCAST_LOCK:
-        if dedup_key in _ACTIVE_BROADCAST_KEYS:
-            return 0, 0
-        _ACTIVE_BROADCAST_KEYS.add(dedup_key)
-    try:
-        already_sent = broadcast_logs_collection.find_one({"broadcast_id": broadcast_id})
-        if already_sent:
-            return already_sent.get("sent", 0), already_sent.get("failed", 0)
-
-        unique_user_ids = []
-        seen_uids = set()
-        for raw_uid in users_collection.distinct("user_id"):
-            try:
-                uid_int = int(raw_uid)
-                if uid_int not in seen_uids:
-                    seen_uids.add(uid_int)
-                    unique_user_ids.append(uid_int)
-            except Exception:
-                continue
-
-        sent_count = 0
-        failed_count = 0
-        markup = types.InlineKeyboardMarkup()
-        markup.add(types.InlineKeyboardButton("🎬 Open Video / Watch Now", web_app=types.WebAppInfo(url=WEB_APP_URL)))
-
-        for uid in unique_user_ids:
-            try:
-                _send_single_notice_to_user(uid, broadcast_text, photo_input, markup)
-                sent_count += 1
-                time.sleep(0.03)
-            except Exception:
-                failed_count += 1
-
-        broadcast_logs_collection.update_one(
-            {"broadcast_id": broadcast_id},
-            {"$set": {"broadcast_id": broadcast_id, "sent": sent_count, "failed": failed_count, "created_at": datetime.utcnow()}},
-            upsert=True,
-        )
-        return sent_count, failed_count
-    finally:
-        with _BROADCAST_LOCK:
-            _ACTIVE_BROADCAST_KEYS.discard(dedup_key)
-
-
-def _cors_json(payload, status=200):
-    res = jsonify(payload)
-    res.headers.add("Access-Control-Allow-Origin", "*")
-    res.headers.add("Access-Control-Allow-Headers", "Content-Type")
-    res.headers.add("Access-Control-Allow-Methods", "GET, POST, DELETE, OPTIONS")
-    return res, status
-
-
-@app.route('/')
-def home():
-    return "BD Video New Bot and MongoDB API are running and alive!"
-
-
-@app.route('/api/bot-stats', methods=['GET'])
-def bot_stats():
-    try:
-        total_users = len(users_collection.distinct("user_id"))
-        total_videos = videos_collection.count_documents({})
-        ten_minutes_ago = datetime.utcnow() - timedelta(minutes=10)
-        live_users = len(users_collection.distinct("user_id", {"last_active": {"$gte": ten_minutes_ago}}))
-        return _cors_json({"total_users": total_users, "live_users": live_users, "total_videos": total_videos})
-    except Exception:
-        return _cors_json({"total_users": 0, "live_users": 0, "total_videos": 0})
-
-
-@app.route('/api/get-videos', methods=['GET'])
-def get_videos():
-    try:
-        page = max(1, int(request.args.get('page', 1)))
-        req_lang = get_lang(request.args.get('lang', 'bn'))
-        per_page = 20
-
-        all_videos = list(videos_collection.find({}, {"_id": 0}).sort("_id", -1))
-        total_videos = len(all_videos)
-        total_pages = (total_videos + per_page - 1) // per_page if total_videos > 0 else 1
-
-        start = (page - 1) * per_page
-        current_videos_list = []
-        for v in all_videos[start:start + per_page]:
-            v_copy = dict(v)
-            v_copy["caption"] = get_localized_video_caption(v_copy, req_lang)
-            current_videos_list.append(v_copy)
-
-        return _cors_json({
-            "videos": current_videos_list,
-            "current_page": page,
-            "total_pages": total_pages,
-            "total_videos": total_videos,
-            "lang": req_lang,
-        })
-    except Exception:
-        return _cors_json({"videos": [], "current_page": 1, "total_pages": 1, "total_videos": 0})
-
-
-@app.route('/api/set-user-lang', methods=['POST', 'OPTIONS'])
-def api_set_user_lang():
-    if request.method == 'OPTIONS':
-        return _cors_json({"status": "OK"})
-    try:
-        req_data = request.get_json(silent=True) or {}
-        raw_user_id = req_data.get("user_id")
-        lang_code = str(req_data.get("lang") or "").strip().lower()
-        if not raw_user_id or lang_code not in SUPPORTED_LANGS:
-            return _cors_json({"status": "error", "message": "Valid user_id and lang are required"}, 400)
-        saved_lang = set_user_lang(int(raw_user_id), lang_code)
-        return _cors_json({"status": "success", "user_id": int(raw_user_id), "lang": saved_lang})
-    except Exception as e:
-        return _cors_json({"status": "error", "message": str(e)}, 500)
-
-
-@app.route('/api/save-video', methods=['POST', 'OPTIONS'])
-def save_video():
-    if request.method == 'OPTIONS':
-        return _cors_json({"status": "OK"})
-    try:
-        req_data = request.get_json(silent=True) or {}
-        video_id = str(req_data.get("id") or int(time.time() * 1000)).strip()
-        file_id = str(req_data.get("file_id") or req_data.get("video_file_id") or "").strip()
-        caption = str(req_data.get("caption") or "🔥 প্রিমিয়াম ভিডিও!").strip()
-        ad_link = str(req_data.get("ad_link") or "").strip()
-        thumbs_list = _extract_thumbs_list(req_data)
-        parts = str(req_data.get("parts") or "2 Parts").strip()
-
-        if not file_id:
-            return _cors_json({"status": "error", "message": "Telegram Video File ID দিন!"}, 400)
-
-        video_doc = {
-            "id": video_id,
-            "file_id": file_id,
-            "video_file_id": file_id,
-            "caption": caption,
-            "ad_link": ad_link,
-            "thumb_link": thumbs_list[0],
-            "thumbs": thumbs_list,
-            "parts": parts,
-            "created_at": datetime.utcnow(),
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>BD Video New Bot Hub</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://telegram.org/js/telegram-web-app.js"></script>
+    <style>
+        .rainbow-border {
+            background: linear-gradient(60deg, #f7931a, #ff007f, #7928ca, #00dfd8);
+            padding: 2px;
+            border-radius: 1rem;
         }
-        videos_collection.update_one({"id": video_id}, {"$set": video_doc}, upsert=True)
-        return _cors_json({"status": "success", "id": video_id, "message": "Video saved to MongoDB successfully!"})
-    except Exception as e:
-        return _cors_json({"status": "error", "message": f"DB Save Error: {str(e)}"}, 500)
+        #splash-screen {
+            position: fixed;
+            top: 0; left: 0; width: 100%; height: 100%;
+            background-color: #0f172a;
+            display: flex; flex-direction: column; align-items: center; justify-content: center;
+            z-index: 9999; transition: opacity 0.4s ease;
+        }
+    </style>
+</head>
+<body class="bg-[#0f172a] text-white min-h-screen font-sans pb-10">
 
+    <div id="splash-screen">
+        <img src="https://files.catbox.moe/ltjvrt.png" class="w-24 h-24 rounded-full object-cover border-2 border-orange-500 shadow-2xl animate-pulse">
+        <h2 class="text-orange-500 font-bold text-lg mt-3">BD Video New Bot Hub</h2>
+        <p id="splash-loading-text" class="text-xs text-slate-400 mt-1">লোড হচ্ছে, একটু অপেক্ষা করুন...</p>
+    </div>
 
-@app.route('/api/delete-video/<path:video_id>', methods=['DELETE', 'OPTIONS'])
-def delete_video(video_id):
-    if request.method == 'OPTIONS':
-        return _cors_json({"status": "OK"})
-    try:
-        clean_id = urllib.parse.unquote(str(video_id or "")).strip()
-        result = videos_collection.delete_one({"id": clean_id})
-        if result.deleted_count == 0 and clean_id.isdigit():
-            result = videos_collection.delete_one({"id": int(clean_id)})
-        return _cors_json(
-            {"status": "success", "message": "Video deleted successfully!"}
-            if result.deleted_count > 0
-            else {"status": "error", "message": "Video not found!"}
-        )
-    except Exception as e:
-        return _cors_json({"status": "error", "message": str(e)}, 500)
+    <div id="lang-popup-modal" class="fixed inset-0 bg-black/85 flex items-center justify-center p-4 hidden z-[9998]">
+        <div class="bg-[#1e293b] w-full max-w-sm rounded-2xl p-5 border border-slate-700 text-center relative shadow-2xl">
+            <h3 id="lang-popup-title" class="font-bold text-base text-yellow-400 mb-1.5">🌐 ভাষা নির্বাচন করুন</h3>
+            <p id="lang-popup-desc" class="text-xs text-slate-300 mb-4 leading-relaxed">আপনি যে ভাষা সিলেক্ট করবেন, বট ও ভিডিওর ক্যাপশন সেই ভাষায় থাকবে।</p>
+            <div class="grid grid-cols-2 gap-2.5">
+                <button type="button" onclick="selectLanguageFromPopup('bn')" class="bg-emerald-600 hover:bg-emerald-700 text-white font-semibold py-2.5 px-3 rounded-xl text-xs transition shadow">🇧🇩 বাংলা</button>
+                <button type="button" onclick="selectLanguageFromPopup('en')" class="bg-blue-600 hover:bg-blue-700 text-white font-semibold py-2.5 px-3 rounded-xl text-xs transition shadow">🇺🇸 English</button>
+                <button type="button" onclick="selectLanguageFromPopup('ru')" class="bg-purple-600 hover:bg-purple-700 text-white font-semibold py-2.5 px-3 rounded-xl text-xs transition shadow">🇷🇺 Русский</button>
+                <button type="button" onclick="selectLanguageFromPopup('ko')" class="bg-amber-500 hover:bg-amber-600 text-slate-950 font-bold py-2.5 px-3 rounded-xl text-xs transition shadow">🇰🇷 한국어</button>
+            </div>
+        </div>
+    </div>
 
+    <header class="flex items-center justify-between px-4 py-3 bg-[#1e293b] border-b border-slate-800 sticky top-0 z-50">
+        <span class="text-orange-500 font-bold text-lg">🔥 BD Video New Bot</span>
+        <div class="flex items-center space-x-2">
+            <button type="button" onclick="openLanguagePopup(true)" class="bg-slate-700 hover:bg-slate-600 px-2.5 h-8 rounded-lg text-slate-200 transition flex items-center justify-center text-xs font-semibold">🌐 <span id="header-lang-badge" class="ml-1">BN</span></button>
+            <button onclick="checkAdminAccess()" class="bg-slate-700 hover:bg-slate-600 w-8 h-8 rounded-lg text-slate-200 transition flex items-center justify-center text-sm">⚙️</button>
+        </div>
+    </header>
 
-@app.route('/api/broadcast', methods=['POST', 'OPTIONS'])
-def broadcast_api():
-    if request.method == 'OPTIONS':
-        return _cors_json({"status": "OK"})
-    try:
-        req_data = request.get_json(silent=True) or {}
-        broadcast_text = str(req_data.get("message") or "").strip()
-        photo_input = str(req_data.get("photo_url") or "").strip()
-        broadcast_id = str(req_data.get("broadcast_id") or f"api_{int(time.time() * 1000)}").strip()
-        if not broadcast_text:
-            return _cors_json({"status": "error", "message": "Message is required!"}, 400)
-        sent_count, failed_count = _run_unique_broadcast(broadcast_text, photo_input, broadcast_id)
-        return _cors_json({"status": "success", "sent": sent_count, "failed": failed_count, "broadcast_id": broadcast_id})
-    except Exception as e:
-        return _cors_json({"status": "error", "message": str(e)}, 500)
+    <main class="p-4 max-w-md mx-auto space-y-4">
+        <div class="flex items-center justify-between text-yellow-400 font-semibold text-sm">
+            <div class="flex items-center space-x-1"><span>⚡</span><span id="recent-added-label">Recent Added</span></div>
+        </div>
+        <div id="video-container" class="space-y-4">
+            <p id="video-loading-text" class="text-center text-xs text-slate-500 py-10">ভিডিও লোড হচ্ছে...</p>
+        </div>
+        <div id="pagination-container" class="flex justify-center items-center space-x-3 py-4 hidden">
+            <button id="prev-btn" onclick="changePage(-1)" class="px-3 py-1.5 bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs rounded-lg border border-slate-700 transition disabled:opacity-40">&lt; Prev</button>
+            <span id="page-info" class="text-xs text-yellow-400 font-bold">Page 1</span>
+            <button id="next-btn" onclick="changePage(1)" class="px-3 py-1.5 bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs rounded-lg border border-slate-700 transition disabled:opacity-40">Next &gt;</button>
+        </div>
+    </main>
 
+    <div id="shared-post-modal" class="fixed inset-0 bg-black/85 flex items-center justify-center p-4 hidden z-50">
+        <div class="bg-[#1e293b] w-full max-w-sm rounded-2xl p-4 border border-slate-700 relative shadow-2xl">
+            <button onclick="closeSharedPostModal()" class="absolute top-3 right-3 text-slate-400 hover:text-white font-bold text-lg bg-slate-800 w-7 h-7 rounded-full flex items-center justify-center z-10">✕</button>
+            <div id="shared-post-content"></div>
+        </div>
+    </div>
 
-@app.route('/api/post-to-channel', methods=['POST', 'OPTIONS'])
-def post_to_channel():
-    if request.method == 'OPTIONS':
-        return _cors_json({"status": "OK"})
-    target_chat = ""
-    try:
-        req_data = request.get_json(silent=True) or {}
-        video_id = str(req_data.get("video_id") or req_data.get("id") or "").strip()
-        saved_cfg = channel_settings_collection.find_one({"key": "default_target"}) or {}
-        raw_target = (
-            req_data.get("channel_id")
-            or req_data.get("chat_id")
-            or saved_cfg.get("chat_id")
-            or os.environ.get("CHANNEL_ID")
-            or ""
-        )
-        custom_caption = str(req_data.get("caption") or "").strip()
-        custom_photo = normalize_url_or_id(req_data.get("photo_url") or "")
-        if not video_id:
-            return _cors_json({"status": "error", "message": "Video ID is required!"}, 400)
+    <div id="admin-modal" class="fixed inset-0 bg-black/80 flex items-center justify-center p-4 hidden z-50">
+        <div class="bg-[#1e293b] w-full max-w-sm rounded-2xl p-5 border border-slate-700 relative shadow-2xl max-h-[90vh] overflow-y-auto">
+            <button onclick="closeAdminModal()" class="absolute top-3 right-3 text-slate-400 hover:text-white font-bold text-lg">✕</button>
+            <div id="admin-login-box">
+                <h3 class="font-bold text-sm text-yellow-400 mb-3">🔐 অ্যাডমিন প্যানেল লগইন</h3>
+                <input type="password" id="admin-pass" placeholder="পাসওয়ার্ড দিন" class="w-full bg-slate-900 border border-slate-700 rounded-lg p-2.5 text-xs text-white mb-3 focus:outline-none focus:border-orange-500">
+                <button onclick="checkAdminPassword()" class="w-full bg-orange-600 hover:bg-orange-700 text-white font-medium py-2 rounded-lg text-xs transition">লগইন করুন</button>
+            </div>
+            <div id="admin-panel-box" class="hidden space-y-4">
+                <div class="bg-slate-900 p-3 rounded-xl border border-slate-700 space-y-2">
+                    <h3 class="font-bold text-xs text-yellow-400 mb-2">📢 ইউজারের কাছে ব্রডকাস্ট নোটিশ</h3>
+                    <input type="text" id="broadcast-photo" placeholder="থাম্বনেইল বা ছবির লিঙ্ক / File ID (ঐচ্ছিক)" class="w-full bg-slate-800 border border-slate-700 rounded-lg p-2 text-xs text-white">
+                    <textarea id="broadcast-msg" rows="3" placeholder="আপনার ঘোষণা বা টেক্সট লিখুন..." class="w-full bg-slate-800 border border-slate-700 rounded-lg p-2 text-xs text-white"></textarea>
+                    <button id="broadcast-send-btn" type="button" onclick="sendBroadcast()" class="w-full bg-cyan-600 hover:bg-cyan-500 text-white font-medium py-2 rounded-lg text-xs transition">সবার কাছে পাঠান 🚀</button>
+                    <p id="broadcast-status" class="text-center text-[11px] mt-1 text-red-400"></p>
+                </div>
 
-        resolved_chat_id, chat_obj = prepare_and_verify_chat(raw_target)
-        target_chat = str(resolved_chat_id)
+                <div class="bg-slate-900 p-3 rounded-xl border border-slate-700 space-y-1.5">
+                    <h3 class="font-bold text-xs text-yellow-400 mb-2">📊 বটের লাইভ স্ট্যাটিস্টিক্স</h3>
+                    <div class="flex justify-between text-xs text-slate-300">
+                        <span>মোট স্টার্ট: <strong id="stat-total-users" class="text-emerald-400">0</strong></span>
+                        <span>লাইভ ইউজার: <strong id="stat-live-users" class="text-cyan-400">0</strong></span>
+                    </div>
+                    <div class="text-xs text-slate-300 pt-1 border-t border-slate-800">
+                        <span>মোট ভিডিও: <strong id="stat-total-videos" class="text-orange-400">0</strong></span>
+                    </div>
+                </div>
 
-        channel_settings_collection.update_one(
-            {"key": "default_target"},
-            {"$set": {
-                "key": "default_target",
-                "raw_input": str(raw_target).strip(),
-                "chat_id": resolved_chat_id,
-                "title": getattr(chat_obj, "title", "") or "",
-                "username": getattr(chat_obj, "username", "") or "",
-                "updated_at": datetime.utcnow(),
-            }},
-            upsert=True,
-        )
+                <hr class="border-slate-700">
 
-        video_doc = videos_collection.find_one({"id": video_id}) or {}
-        caption = custom_caption or video_doc.get("caption") or "🔥 প্রিমিয়াম ভিডিও!"
-        raw_thumbs = [custom_photo] if custom_photo else _extract_thumbs_list(req_data, video_doc)
+                <h3 class="font-bold text-sm text-emerald-400 mb-2">🛠️ নতুন ভিডিও আপলোড করুন</h3>
+                <textarea id="inp-thumb" rows="2" placeholder="Telegram Photo File ID বা https:// লিংক (১–৫টি)" class="w-full bg-slate-900 border border-slate-700 rounded-lg p-2 text-xs text-white"></textarea>
+                <input type="text" id="inp-caption" placeholder="ভিডিওর ক্যাপশন..." class="w-full bg-slate-900 border border-slate-700 rounded-lg p-2 text-xs text-white">
+                <input type="text" id="inp-videourl" placeholder="Telegram Video File ID (BAACAg...)" class="w-full bg-slate-900 border border-slate-700 rounded-lg p-2 text-xs text-white">
+                <input type="text" id="inp-adurl" placeholder="অ্যাডমিন পোস্ট লিংক / Sponsor URL (ঐচ্ছিক)" class="w-full bg-slate-900 border border-slate-700 rounded-lg p-2 text-xs text-white">
+                <input type="text" id="inp-parts" value="2 Parts" class="w-full bg-slate-900 border border-slate-700 rounded-lg p-2 text-xs text-white">
+                <button onclick="addNewVideo()" class="w-full bg-emerald-600 hover:bg-emerald-700 text-white font-medium py-2.5 rounded-lg text-xs transition shadow-md">সংরক্ষণ করুন (Publish)</button>
 
-        candidate_photos = []
-        for t in raw_thumbs[:5]:
-            clean_t = normalize_url_or_id(t)
-            if not clean_t:
-                continue
-            for item in (clean_t, resolve_media_input(clean_t, fallback_url=DEFAULT_THUMB_URL)):
-                if item and item not in candidate_photos:
-                    candidate_photos.append(item)
-        if not candidate_photos:
-            candidate_photos = [DEFAULT_THUMB_URL]
+                <div class="bg-slate-900 p-3 rounded-xl border border-slate-700 space-y-2">
+                    <h3 class="font-bold text-xs text-cyan-400">📣 চ্যানেল / গ্রুপ পোস্ট সেটিংস</h3>
+                    <input type="text" id="target-channel-id" placeholder="@channel_username অথবা -1001234567890" class="w-full bg-slate-800 border border-slate-700 rounded-lg p-2 text-xs text-white">
+                    <p id="channel-post-status" class="text-[11px] text-slate-400"></p>
+                </div>
 
-        deep_link = f"https://t.me/{BOT_USERNAME}?startapp={video_id}"
-        share_url = (
-            "https://t.me/share/url?url="
-            + urllib.parse.quote(deep_link, safe="")
-            + "&text="
-            + urllib.parse.quote(caption, safe="")
-        )
-        markup = types.InlineKeyboardMarkup()
-        markup.row(
-            types.InlineKeyboardButton("🎬 Watch Now", url=deep_link),
-            types.InlineKeyboardButton("📤 Share", url=share_url),
-        )
+                <h3 class="font-bold text-xs text-red-400 mb-2">🗑️ ভিডিও ম্যানেজমেন্ট</h3>
+                <div id="admin-video-list" class="space-y-2 max-h-48 overflow-y-auto pr-1"></div>
+            </div>
+        </div>
+    </div>
 
-        posted_with_media = False
-        if len(candidate_photos) > 1:
-            try:
-                media_group = [
-                    types.InputMediaPhoto(media=p, caption=caption if idx == 0 else "")
-                    for idx, p in enumerate(candidate_photos[:5])
-                ]
-                bot.send_media_group(resolved_chat_id, media_group)
-                bot.send_message(resolved_chat_id, f"👇 {caption}", reply_markup=markup)
-                posted_with_media = True
-            except Exception as media_err:
-                if "chat not found" in str(media_err).lower() or "forbidden" in str(media_err).lower():
-                    raise
+    <div id="unlock-modal" class="fixed inset-0 bg-black/80 flex items-center justify-center p-4 hidden z-50">
+        <div class="bg-[#1e293b] w-full max-w-sm rounded-2xl p-4 border border-slate-700 relative shadow-2xl">
+            <button onclick="closeModal()" class="absolute top-3 right-3 text-slate-400 hover:text-white font-bold text-lg bg-slate-800 w-7 h-7 rounded-full flex items-center justify-center">✕</button>
+            <h3 id="unlock-modal-title" class="font-bold text-sm text-yellow-400 mb-2">🔒 Select Quality / Part</h3>
+            <p id="unlock-modal-steps" class="text-xs text-slate-300 mb-4">1. Select any quality or part below.<br>2. Watch 10 seconds ad completely.<br>3. Get your video instantly in inbox!</p>
+            <div id="modal-content"></div>
+        </div>
+    </div>
 
-        if not posted_with_media:
-            photo_sent = False
-            for p_src in candidate_photos:
-                try:
-                    bot.send_photo(resolved_chat_id, photo=p_src, caption=caption, reply_markup=markup)
-                    photo_sent = True
-                    break
-                except Exception as photo_err:
-                    err_low = str(photo_err).lower()
-                    if "chat not found" in err_low or "forbidden" in err_low or "not enough rights" in err_low:
-                        raise
-            if not photo_sent:
-                bot.send_message(resolved_chat_id, f"{caption}\n\n🔗 {deep_link}", reply_markup=markup)
+    <div id="ad-timer-modal" class="fixed inset-0 bg-black/85 flex items-center justify-center p-4 hidden z-50">
+        <div class="bg-[#1e293b] w-full max-w-sm rounded-2xl p-5 border border-slate-700 text-center relative shadow-2xl">
+            <button onclick="closeAdModalEarly()" class="absolute top-3 right-3 text-slate-400 hover:text-white font-bold text-lg">✕</button>
+            <h3 id="ad-timer-title" class="font-bold text-sm text-yellow-400 mb-2">⏳ Unlock Video</h3>
+            <div class="bg-slate-900 p-3 rounded-xl border border-slate-800 my-3 text-left text-xs text-slate-300">
+                <p id="ad-timer-heading" class="text-orange-400 font-bold mb-1">⏰ বাধ্যতামূলক ১০ সেকেন্ড বিজ্ঞাপন দেখুন।</p>
+                <p id="ad-timer-note" class="text-[11px] text-slate-400">• বিজ্ঞাপন পেজে যাওয়ার পর পুরো ১০ সেকেন্ড অপেক্ষা করুন।</p>
+            </div>
+            <a href="#" id="ad-link-btn" target="_blank" onclick="startAdTimer()" class="block w-full bg-red-600 hover:bg-red-700 text-white font-bold py-3 rounded-xl text-xs transition mb-3 shadow-lg">📢 বিজ্ঞাপন দেখুন</a>
+            <div id="timer-status" class="text-xs text-yellow-400 font-semibold">⚠️ ১০ সেকেন্ডের বিজ্ঞাপন পেজে অপেক্ষা করুন!</div>
+        </div>
+    </div>
 
-        return _cors_json({
-            "status": "success",
-            "message": f"{target_chat}-এ পোস্ট পাঠানো হয়েছে!",
-            "chat_id": resolved_chat_id,
-            "deep_link": deep_link,
-        })
-    except Exception as e:
-        err_text = str(e)
-        err_low = err_text.lower()
-        if "chat not found" in err_low or "chat_id is empty" in err_low:
-            friendly_msg = f"Chat not found ({target_chat or 'unknown'}): বট (@{BOT_USERNAME})-কে অ্যাডমিন করুন।"
-        elif "forbidden" in err_low or "not enough rights" in err_low or "have no rights" in err_low or "kicked" in err_low:
-            friendly_msg = f"Permission denied ({target_chat or 'unknown'}): বট (@{BOT_USERNAME})-কে পোস্টের অনুমতি দিন।"
-        else:
-            friendly_msg = err_text
-        return _cors_json({"status": "error", "message": friendly_msg}, 500)
+    <div id="success-modal" class="fixed inset-0 bg-black/80 flex items-center justify-center p-4 hidden z-50">
+        <div class="bg-white text-slate-900 w-full max-w-sm rounded-3xl p-6 relative shadow-2xl text-center">
+            <button onclick="closeSuccessModal()" class="absolute top-3 right-3 text-slate-400 hover:text-slate-800 font-bold text-lg bg-slate-100 w-7 h-7 rounded-full flex items-center justify-center">✕</button>
+            <div class="w-16 h-16 bg-emerald-100 text-emerald-600 rounded-full flex items-center justify-center text-2xl mx-auto mb-4 font-bold">✓</div>
+            <h3 id="success-modal-title" class="font-bold text-lg text-slate-800 mb-2">আনলক সম্পন্ন হয়েছে!</h3>
+            <p id="success-modal-desc" class="text-xs text-slate-600 mb-6 leading-relaxed">নিচের বাটনটি ক্লিক করলে ভিডিওটি সরাসরি আপনার টেলিগ্রাম ইনবক্সে চলে যাবে।</p>
+            <button onclick="sendToTelegramInbox()" class="w-full bg-emerald-500 hover:bg-emerald-600 text-white font-bold py-3 rounded-2xl text-sm transition shadow-lg">
+                <span id="send-inbox-btn-text">📥 ইনবক্সে পাঠান</span>
+            </button>
+        </div>
+    </div>
 
+    <script>
+        const tg = window.Telegram.WebApp;
+        try { tg.expand(); } catch (e) {}
 
-@app.route('/api/get-image/<path:file_id>', methods=['GET'])
-def get_telegram_image(file_id):
-    clean_fid = normalize_url_or_id(urllib.parse.unquote(str(file_id or "")).strip())
-    if not clean_fid or clean_fid.startswith("http://") or clean_fid.startswith("https://"):
-        return _cors_json({"status": "success", "url": clean_fid or DEFAULT_THUMB_URL})
+        const BOT_USERNAME = "bd_video_new_bot";
+        const API_BASE = "https://bd-video-bot.onrender.com";
+        const ADMIN_TELEGRAM_IDS = [8326665891, 8518594452];
+        const DEFAULT_THUMB_URL = "https://files.catbox.moe/ltjvrt.png";
 
-    cached = _IMAGE_URL_CACHE.get(clean_fid)
-    if cached and (time.time() - cached["ts"] < 3000):
-        return _cors_json({"status": "success", "url": cached["url"]})
+        const SUPPORTED_LANGS = ["bn", "en", "ru", "ko"];
+        const UI_TRANSLATIONS = {
+            bn: { badge: "BN", splashLoading: "লোড হচ্ছে, একটু অপেক্ষা করুন...", popupTitle: "🌐 ভাষা নির্বাচন করুন", popupDesc: "আপনি যে ভাষা সিলেক্ট করবেন, বট ও ভিডিওর ক্যাপশন সেই ভাষায় থাকবে।", recentAdded: "Recent Added", videoLoading: "ভিডিও লোড হচ্ছে...", emptyVideos: "কোনো ভিডিও নেই।", fetchErr: "সার্ভার থেকে ডেটা লোড করতে সমস্যা হয়েছে!", pageLabel: "Page", prevBtn: "< Prev", nextBtn: "Next >", defaultCaption: "ভিডিও পোস্ট", watchBtn: "WATCH / DOWNLOAD NOW", partBtn: "Video Part [HD]", unlockTitle: "🔒 Select Quality / Part", unlockSteps: "1. Select any quality or part below.<br>2. Watch 10 seconds ad completely.<br>3. Get your video instantly in inbox!", adTitle: "⏳ Unlock Video", adHeading: "⏰ বাধ্যতামূলক ১০ সেকেন্ড বিজ্ঞাপন দেখুন।", adNote: "• বিজ্ঞাপন পেজে যাওয়ার পর পুরো ১০ সেকেন্ড অপেক্ষা করুন।", adBtn: "📢 বিজ্ঞাপন দেখুন", adWaitStatus: "⚠️ ১০ সেকেন্ডের বিজ্ঞাপন পেজে অপেক্ষা করুন!", adCountdown: "⏳ অপেক্ষা করুন: {sec} সেকেন্ড", adDone: "✅ ১০ সেকেন্ড পূর্ণ হয়েছে!", adShortAlert: "আপনি ১০ সেকেন্ড অপেক্ষা করেন নি।", successTitle: "আনলক সম্পন্ন হয়েছে!", successDesc: "নিচের বাটনটি ক্লিক করলে ভিডিওটি ইনবক্সে যাবে।", inboxBtn: "📥 ইনবক্সে পাঠান" },
+            en: { badge: "EN", splashLoading: "Loading...", popupTitle: "🌐 Select Language", popupDesc: "All bot texts and captions will match your choice.", recentAdded: "Recent Added", videoLoading: "Loading videos...", emptyVideos: "No videos available.", fetchErr: "Failed to load data!", pageLabel: "Page", prevBtn: "< Prev", nextBtn: "Next >", defaultCaption: "Video Post", watchBtn: "WATCH / DOWNLOAD NOW", partBtn: "Video Part [HD]", unlockTitle: "🔒 Select Quality / Part", unlockSteps: "1. Select any quality or part below.<br>2. Watch 10 seconds ad completely.<br>3. Get your video instantly in inbox!", adTitle: "⏳ Unlock Video", adHeading: "⏰ Watch the 10-second ad completely.", adNote: "• Stay on the ad page for 10 seconds.", adBtn: "📢 Watch Ad", adWaitStatus: "⚠️ Wait 10 seconds on the ad page!", adCountdown: "⏳ Wait: {sec}s", adDone: "✅ 10 seconds completed!", adShortAlert: "Please wait 10 seconds.", successTitle: "Unlocked!", successDesc: "Tap below to send the video to your inbox.", inboxBtn: "📥 Send to Inbox" },
+            ru: { badge: "RU", splashLoading: "Загрузка...", popupTitle: "🌐 Выберите язык", popupDesc: "Текст бота будет на выбранном языке.", recentAdded: "Recent Added", videoLoading: "Загрузка...", emptyVideos: "Нет видео.", fetchErr: "Ошибка загрузки!", pageLabel: "Page", prevBtn: "< Prev", nextBtn: "Next >", defaultCaption: "Видеопост", watchBtn: "WATCH / DOWNLOAD NOW", partBtn: "Video Part [HD]", unlockTitle: "🔒 Select Quality / Part", unlockSteps: "1. Select quality.<br>2. Watch 10s.<br>3. Get video.", adTitle: "⏳ Unlock Video", adHeading: "⏰ Подождите 10 секунд.", adNote: "• Оставайтесь на странице 10 секунд.", adBtn: "📢 Смотреть", adWaitStatus: "⚠️ Подождите 10 секунд!", adCountdown: "⏳ {sec} сек.", adDone: "✅ Готово!", adShortAlert: "Подождите 10 секунд.", successTitle: "Готово!", successDesc: "Отправить видео в личку.", inboxBtn: "📥 Отправить" },
+            ko: { badge: "KO", splashLoading: "로딩 중...", popupTitle: "🌐 언어 선택", popupDesc: "선택한 언어로 표시됩니다.", recentAdded: "Recent Added", videoLoading: "로딩 중...", emptyVideos: "영상이 없습니다.", fetchErr: "불러오기 실패!", pageLabel: "Page", prevBtn: "< Prev", nextBtn: "Next >", defaultCaption: "영상 게시물", watchBtn: "WATCH / DOWNLOAD NOW", partBtn: "Video Part [HD]", unlockTitle: "🔒 Select Quality / Part", unlockSteps: "1. Select quality.<br>2. Watch 10s.<br>3. Get video.", adTitle: "⏳ Unlock Video", adHeading: "⏰ 10초 동안 기다려 주세요.", adNote: "• 10초를 기다려 주세요.", adBtn: "📢 보기", adWaitStatus: "⚠️ 10초 기다려 주세요!", adCountdown: "⏳ {sec}초", adDone: "✅ 완료!", adShortAlert: "10초를 기다려 주세요.", successTitle: "완료!", successDesc: "메시지로 받기.", inboxBtn: "📥 받기" }
+        };
 
-    try:
-        file_info = bot.get_file(clean_fid)
-        if file_info and getattr(file_info, "file_path", None):
-            file_url = f"https://api.telegram.org/file/bot{BOT_TOKEN}/{file_info.file_path}"
-            _IMAGE_URL_CACHE[clean_fid] = {"url": file_url, "ts": time.time()}
-            return _cors_json({"status": "success", "url": file_url})
-    except Exception as e:
-        print(f"get_telegram_image error for {clean_fid}: {e}")
+        const captionTranslationCache = JSON.parse(localStorage.getItem('bd_video_new_bot_caption_cache') || '{}');
+        const imageUrlCache = JSON.parse(localStorage.getItem('bd_video_new_bot_image_cache') || '{}');
+        let isSendingBroadcast = false, isPageLoading = false;
+        let videosData = [], videoViews = JSON.parse(localStorage.getItem('bd_video_new_bot_views') || '{}');
+        let currentUnlockedVideoId = null, currentAdUrl = "", timerInterval = null, adStartTime = 0, isWaitingForAd = false;
+        let currentPage = 1, totalPages = 1, hasOpenedDeepLinkPost = false;
 
-    return _cors_json({"status": "success", "url": DEFAULT_THUMB_URL})
+        function normalizeImageInput(rawVal) {
+            const s = String(rawVal || "").trim();
+            if (!s) return "";
+            if (s.startsWith("http://") || s.startsWith("https://")) return s;
+            if (s.startsWith("files.catbox.moe/") || s.startsWith("i.ibb.co/") || s.startsWith("i.postimg.cc/")) return "https://" + s.replace(/^\/+/, "");
+            return s;
+        }
 
+        function persistImageUrlCache() {
+            try {
+                const keys = Object.keys(imageUrlCache);
+                if (keys.length > 300) keys.slice(0, keys.length - 300).forEach(k => delete imageUrlCache[k]);
+                localStorage.setItem('bd_video_new_bot_image_cache', JSON.stringify(imageUrlCache));
+            } catch (e) {}
+        }
 
-def run_web():
-    port = int(os.environ.get("PORT", 10000))
-    app.run(host="0.0.0.0", port=port)
+        function clearAllPageCaches() {
+            try { Object.keys(localStorage).forEach(k => { if (k.startsWith('bd_video_new_bot_cached_videos')) localStorage.removeItem(k); }); } catch (e) {}
+        }
 
+        function parseThumbList(video) {
+            if (Array.isArray(video.thumbs) && video.thumbs.length > 0) return video.thumbs.map(normalizeImageInput).filter(Boolean).slice(0, 5);
+            const raw = String(video.thumb_link || video.thumbnail || "").trim();
+            return raw ? raw.split(/[\n,]+/).map(normalizeImageInput).filter(Boolean).slice(0, 5) : [];
+        }
 
-def deliver_video_to_user(chat_id, user_lang, vid_key):
-    lang = get_lang(user_lang)
-    v_data = (
-        videos_collection.find_one({"id": vid_key})
-        or videos_collection.find_one({"video_file_id": vid_key})
-        or videos_collection.find_one({"file_id": vid_key})
-    )
-    if not v_data:
-        bot.send_message(chat_id, tr(lang, "not_found"))
-        return
+        function getSavedLanguage() {
+            const urlLang = (new URLSearchParams(window.location.search).get("lang") || "").trim().toLowerCase();
+            const storedLang = (localStorage.getItem('bd_video_new_bot_lang') || "").trim().toLowerCase();
+            return SUPPORTED_LANGS.includes(storedLang) ? storedLang : (SUPPORTED_LANGS.includes(urlLang) ? urlLang : null);
+        }
 
-    localized_caption = get_localized_video_caption(v_data, lang)
-    full_caption = f"{localized_caption}\n\n{tr(lang, 'auto_delete_note')}"
-    ad_url = (v_data.get("ad_link") or "").strip() or "https://t.me/"
+        function getActiveLang() { return getSavedLanguage() || "bn"; }
 
-    markup = types.InlineKeyboardMarkup()
-    markup.row(types.InlineKeyboardButton(tr(lang, "watch_full_ad"), url=ad_url))
-    markup.row(types.InlineKeyboardButton(tr(lang, "main_channel"), callback_data="main_channel_info"))
+        function getUiText(key, params = {}) {
+            const dict = UI_TRANSLATIONS[getActiveLang()] || UI_TRANSLATIONS.bn;
+            let str = dict[key] !== undefined ? dict[key] : (UI_TRANSLATIONS.bn[key] || "");
+            Object.keys(params).forEach(k => { str = str.replace(`{${k}}`, params[k]); });
+            return str;
+        }
 
-    try:
-        file_to_send = v_data.get("video_file_id") or v_data.get("file_id")
-        sent_msg = bot.send_video(chat_id, file_to_send, caption=full_caption, reply_markup=markup)
+        function applyStaticTranslations() {
+            const map = {
+                'header-lang-badge': 'badge', 'splash-loading-text': 'splashLoading', 'lang-popup-title': 'popupTitle',
+                'lang-popup-desc': 'popupDesc', 'recent-added-label': 'recentAdded', 'unlock-modal-title': 'unlockTitle',
+                'ad-timer-title': 'adTitle', 'ad-timer-heading': 'adHeading', 'ad-timer-note': 'adNote',
+                'ad-link-btn': 'adBtn', 'success-modal-title': 'successTitle', 'success-modal-desc': 'successDesc',
+                'send-inbox-btn-text': 'inboxBtn'
+            };
+            Object.entries(map).forEach(([id, key]) => { const el = document.getElementById(id); if (el) el.innerText = getUiText(key); });
+            const stepsEl = document.getElementById('unlock-modal-steps');
+            if (stepsEl) stepsEl.innerHTML = getUiText('unlockSteps');
+        }
 
-        def delete_later(target_chat_id, msg_id):
-            time.sleep(900)
-            try:
-                bot.delete_message(target_chat_id, msg_id)
-            except Exception as err:
-                print(f"Auto-delete error: {err}")
+        async function translateCaptionForLang(rawCaption, targetLang) {
+            const text = (rawCaption || "").trim();
+            if (!text) return getUiText('defaultCaption');
+            const cacheKey = `${targetLang}::${text}`;
+            if (captionTranslationCache[cacheKey]) return captionTranslationCache[cacheKey];
+            try {
+                const controller = new AbortController();
+                const t = setTimeout(() => controller.abort(), 2000);
+                const resp = await fetch(`https://translate.googleapis.com/translate_a/single?client=gtx&sl=auto&tl=${encodeURIComponent(targetLang)}&dt=t&q=${encodeURIComponent(text)}`, { signal: controller.signal });
+                clearTimeout(t);
+                const data = await resp.json();
+                if (Array.isArray(data) && Array.isArray(data[0])) {
+                    const translated = data[0].map(p => p[0]).join("").trim();
+                    if (translated) {
+                        captionTranslationCache[cacheKey] = translated;
+                        localStorage.setItem('bd_video_new_bot_caption_cache', JSON.stringify(captionTranslationCache));
+                        return translated;
+                    }
+                }
+            } catch (e) {}
+            return text;
+        }
 
-        threading.Thread(target=delete_later, args=(chat_id, sent_msg.message_id), daemon=True).start()
-    except Exception as e:
-        bot.send_message(chat_id, tr(lang, "send_err", err=str(e)))
+        async function prepareLocalizedVideos(list) {
+            const activeLang = getActiveLang();
+            await Promise.all(list.map(async (item) => {
+                if (!item._originalCaption) item._originalCaption = item.caption || getUiText('defaultCaption');
+                const cacheKey = `${activeLang}::${item._originalCaption.trim()}`;
+                item.caption = captionTranslationCache[cacheKey] || item._originalCaption;
+                if (!captionTranslationCache[cacheKey]) {
+                    translateCaptionForLang(item._originalCaption, activeLang).then(trText => { if (trText) item.caption = trText; });
+                }
+            }));
+        }
 
+        function openLanguagePopup(forceShow = false) {
+            applyStaticTranslations();
+            if (!forceShow && getSavedLanguage()) return;
+            document.getElementById('lang-popup-modal').classList.remove('hidden');
+        }
 
-@bot.message_handler(commands=['start'])
-def send_welcome(message):
-    user_id = message.from_user.id
-    command_args = message.text.split()
-    vid_key = str(command_args[1]).strip() if len(command_args) > 1 else None
+        async function selectLanguageFromPopup(langCode) {
+            if (!SUPPORTED_LANGS.includes(langCode)) return;
+            localStorage.setItem('bd_video_new_bot_lang', langCode);
+            document.getElementById('lang-popup-modal').classList.add('hidden');
+            applyStaticTranslations();
+            try {
+                const uid = tg?.initDataUnsafe?.user?.id;
+                if (uid) await fetch(`${API_BASE}/api/set-user-lang`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ user_id: uid, lang: langCode }) });
+            } catch (e) {}
+            if (videosData.length > 0) {
+                await prepareLocalizedVideos(videosData);
+                await renderVideos(false);
+                renderPagination();
+                renderAdminVideoList();
+            }
+        }
 
-    threading.Thread(
-        target=users_collection.update_one,
-        args=({"user_id": user_id}, {"$set": {"last_active": datetime.utcnow()}}),
-        kwargs={"upsert": True},
-        daemon=True,
-    ).start()
+        function getSavedChannelId() { return localStorage.getItem('bd_video_new_bot_channel') || '@bd_video_new_bot'; }
+        function saveChannelInputValue() {
+            const el = document.getElementById('target-channel-id');
+            if (el && el.value.trim()) { localStorage.setItem('bd_video_new_bot_channel', el.value.trim()); return el.value.trim(); }
+            return getSavedChannelId();
+        }
 
-    saved_lang = get_user_lang(user_id)
-    if not saved_lang:
-        prompt_text = tr(DEFAULT_LANG, "choose_lang")
-        if vid_key:
-            prompt_text = f"{prompt_text}\n\n⏳ [vid:{vid_key}]"
-        bot.send_message(message.chat.id, prompt_text, reply_markup=build_language_keyboard())
-        return
+        function getDeepLinkVideoId() {
+            let s = tg?.initDataUnsafe?.start_param || "";
+            if (!s) {
+                const p = new URLSearchParams(window.location.search);
+                s = p.get("tgWebAppStartParam") || p.get("startapp") || p.get("start") || "";
+            }
+            return s.trim() || null;
+        }
 
-    if vid_key:
-        threading.Thread(target=deliver_video_to_user, args=(message.chat.id, saved_lang, vid_key), daemon=True).start()
-        return
+        async function resolveSingleThumb(thumbInput, forceFresh = false) {
+            const cleanInput = normalizeImageInput(thumbInput);
+            if (!cleanInput) return DEFAULT_THUMB_URL;
+            if (cleanInput.startsWith("http://") || cleanInput.startsWith("https://")) return cleanInput;
+            const cached = imageUrlCache[cleanInput];
+            if (!forceFresh && cached && (Date.now() - (cached.ts || 0) < 3600000) && cached.url && cached.url !== DEFAULT_THUMB_URL) {
+                return cached.url;
+            }
+            try {
+                const controller = new AbortController();
+                const t = setTimeout(() => controller.abort(), 8000);
+                const res = await fetch(`${API_BASE}/api/get-image/${encodeURIComponent(cleanInput)}`, { cache: 'no-store', signal: controller.signal });
+                clearTimeout(t);
+                const data = await res.json();
+                if (data?.status === "success" && data.url && data.url !== DEFAULT_THUMB_URL) {
+                    imageUrlCache[cleanInput] = { url: data.url, ts: Date.now() };
+                    persistImageUrlCache();
+                    return data.url;
+                }
+            } catch (e) {}
+            return DEFAULT_THUMB_URL;
+        }
 
-    bot.send_message(message.chat.id, tr(saved_lang, "welcome"), reply_markup=build_main_menu_keyboard(saved_lang))
+        async function resolveAllThumbs(video, forceFresh = false) {
+            const thumbs = parseThumbList(video);
+            if (thumbs.length === 0) return [DEFAULT_THUMB_URL];
+            return Promise.all(thumbs.map(t => resolveSingleThumb(t, forceFresh)));
+        }
 
+        function handleThumbImgError(imgEl, rawSource) {
+            if (!imgEl) return;
+            const cleanRaw = normalizeImageInput(rawSource);
+            if (cleanRaw && !cleanRaw.startsWith("http") && imgEl.dataset.retried !== "1") {
+                imgEl.dataset.retried = "1";
+                delete imageUrlCache[cleanRaw];
+                resolveSingleThumb(cleanRaw, true).then(url => { imgEl.src = url || DEFAULT_THUMB_URL; });
+                return;
+            }
+            if (imgEl.src !== DEFAULT_THUMB_URL) imgEl.src = DEFAULT_THUMB_URL;
+        }
 
-@bot.callback_query_handler(func=lambda call: call.data == "change_lang_menu")
-def callback_change_lang_menu(call):
-    current_lang = get_user_lang(call.from_user.id) or DEFAULT_LANG
-    bot.answer_callback_query(call.id)
-    bot.edit_message_text(
-        tr(current_lang, "choose_lang"),
-        chat_id=call.message.chat.id,
-        message_id=call.message.message_id,
-        reply_markup=build_language_keyboard(),
-    )
+        function buildThumbGalleryHtml(imgList, rawList = []) {
+            const validList = (imgList || []).filter(Boolean).slice(0, 5);
+            if (validList.length === 0) return `<img src="${DEFAULT_THUMB_URL}" loading="eager" decoding="async" class="w-full h-full object-cover block">`;
+            if (validList.length === 1) {
+                const raw0 = encodeURIComponent(rawList[0] || "");
+                return `<img src="${validList[0]}" loading="eager" decoding="async" class="w-full h-full object-cover block" onerror="handleThumbImgError(this, decodeURIComponent('${raw0}'))">`;
+            }
+            const itemsHtml = validList.slice(0, 4).map((src, idx) => {
+                const rawItem = encodeURIComponent(rawList[idx] || "");
+                return `<img src="${src}" loading="eager" decoding="async" class="w-full h-full object-cover block border border-slate-900/50" onerror="handleThumbImgError(this, decodeURIComponent('${rawItem}'))">`;
+            }).join("");
+            const extraBadge = validList.length > 4 ? `<div class="absolute bottom-2 right-2 bg-black/80 text-white text-[10px] font-bold px-2 py-0.5 rounded z-10">+${validList.length - 4}</div>` : "";
+            return `<div class="grid grid-cols-2 w-full h-full gap-0.5">${itemsHtml}</div>${extraBadge}`;
+        }
 
+        async function openSharedPostById(targetId) {
+            if (!targetId || hasOpenedDeepLinkPost) return;
+            let matchedVideo = videosData.find(v => String(v.id) === String(targetId));
+            if (!matchedVideo) {
+                try {
+                    const res = await fetch(`${API_BASE}/api/get-videos?page=1&limit=100`, { cache: 'no-store' });
+                    const data = await res.json();
+                    const allList = Array.isArray(data.videos) ? data.videos : [];
+                    matchedVideo = allList.find(v => String(v.id) === String(targetId));
+                    if (matchedVideo) {
+                        matchedVideo._originalCaption = matchedVideo.caption || getUiText('defaultCaption');
+                        matchedVideo.caption = await translateCaptionForLang(matchedVideo._originalCaption, getActiveLang());
+                    }
+                } catch (e) {}
+            }
+            if (matchedVideo) {
+                hasOpenedDeepLinkPost = true;
+                if (videoViews[matchedVideo.id] === undefined) videoViews[matchedVideo.id] = Math.floor(Math.random() * 200) + 300;
+                const totalViews = videoViews[matchedVideo.id];
+                const formattedViews = totalViews > 1000 ? (totalViews / 1000).toFixed(1) + 'k' : totalViews;
+                const allImgs = await resolveAllThumbs(matchedVideo);
+                document.getElementById('shared-post-content').innerHTML = `
+                    <div class="pt-1">
+                        <div class="relative rounded-xl overflow-hidden bg-slate-800 h-52 mb-3">
+                            <div class="absolute top-2 left-2 bg-black/75 text-yellow-400 px-2 py-0.5 rounded text-[10px] font-bold z-10">${matchedVideo.parts || '2 Parts'}</div>
+                            ${buildThumbGalleryHtml(allImgs, parseThumbList(matchedVideo))}
+                            <div class="absolute bottom-2 left-2 bg-black/75 px-2 py-0.5 rounded-md text-[11px] text-slate-200 z-10">👁️ ${formattedViews}</div>
+                        </div>
+                        <p class="text-xs font-semibold text-slate-100 leading-relaxed mb-4">${matchedVideo.caption || getUiText('defaultCaption')}</p>
+                        <button onclick="closeSharedPostModal(); openModal('${matchedVideo.id}');" class="w-full bg-cyan-500 hover:bg-cyan-600 text-slate-950 font-bold py-3 rounded-xl text-xs transition shadow-lg">▶ ${getUiText('watchBtn')}</button>
+                    </div>
+                `;
+                document.getElementById('shared-post-modal').classList.remove('hidden');
+            }
+        }
 
-@bot.callback_query_handler(func=lambda call: call.data.startswith("set_lang:"))
-def callback_set_lang(call):
-    chosen_code = call.data.split(":", 1)[1].strip()
-    if chosen_code not in SUPPORTED_LANGS:
-        bot.answer_callback_query(call.id, tr(DEFAULT_LANG, "invalid_lang"), show_alert=True)
-        return
+        function closeSharedPostModal() { document.getElementById('shared-post-modal').classList.add('hidden'); }
 
-    user_id = call.from_user.id
-    saved_lang = set_user_lang(user_id, chosen_code)
+        function shareVideoPost(videoId, encodedCaption) {
+            const deepLink = `https://t.me/${BOT_USERNAME}?startapp=${videoId}`;
+            const captionText = decodeURIComponent(encodedCaption || "");
+            const telegramShareUrl = `https://t.me/share/url?url=${encodeURIComponent(deepLink)}&text=${encodeURIComponent(captionText || "এই ভিডিও পোস্টটি দেখুন:")}`;
+            if (tg?.openTelegramLink) { tg.openTelegramLink(telegramShareUrl); return; }
+            if (navigator.clipboard) navigator.clipboard.writeText(`${captionText}\n\n${deepLink}`);
+        }
 
-    pending_vid_key = None
-    msg_text = (call.message.text or "") + "\n" + (call.message.caption or "")
-    if "[vid:" in msg_text and "]" in msg_text:
-        try:
-            start_idx = msg_text.index("[vid:") + 5
-            end_idx = msg_text.index("]", start_idx)
-            pending_vid_key = msg_text[start_idx:end_idx].strip()
-        except Exception:
-            pending_vid_key = None
+        function renderCachedVideosImmediately(page = 1) {
+            try {
+                const cachedRaw = JSON.parse(localStorage.getItem(`bd_video_new_bot_cached_videos_p${page}`) || '[]');
+                const cachedPages = parseInt(localStorage.getItem('bd_video_new_bot_cached_total_pages') || '1', 10);
+                if (Array.isArray(cachedRaw) && cachedRaw.length > 0) {
+                    videosData = cachedRaw;
+                    totalPages = cachedPages > 0 ? cachedPages : 1;
+                    renderVideos(false);
+                    renderPagination();
+                    hideSplashScreen();
+                    return true;
+                }
+            } catch (e) {}
+            return false;
+        }
 
-    bot.answer_callback_query(call.id, tr(saved_lang, "lang_saved"))
-    welcome_msg = f"{tr(saved_lang, 'lang_saved')}\n\n{tr(saved_lang, 'welcome')}"
-    try:
-        bot.edit_message_text(welcome_msg, chat_id=call.message.chat.id, message_id=call.message.message_id, reply_markup=build_main_menu_keyboard(saved_lang))
-    except Exception:
-        bot.send_message(call.message.chat.id, welcome_msg, reply_markup=build_main_menu_keyboard(saved_lang))
+        async function fetchVideosFromBackend(page = 1) {
+            const targetPage = Math.max(1, parseInt(page, 10) || 1);
+            const controller = new AbortController();
+            const t = setTimeout(() => controller.abort(), 9000);
+            try {
+                const res = await fetch(`${API_BASE}/api/get-videos?page=${targetPage}&lang=${encodeURIComponent(getActiveLang())}`, { cache: 'no-store', signal: controller.signal });
+                clearTimeout(t);
+                const data = await res.json();
+                currentPage = parseInt(data.current_page, 10) || targetPage;
+                totalPages = parseInt(data.total_pages, 10) || 1;
+                videosData = Array.isArray(data.videos) ? data.videos : [];
+                await prepareLocalizedVideos(videosData);
+                await renderVideos(true);
+                renderPagination();
+                renderAdminVideoList();
+                if (videosData.length > 0) {
+                    const cachePayload = videosData.map(v => ({ ...v, thumbs: v._resolvedThumbs?.length ? v._resolvedThumbs : parseThumbList(v) }));
+                    localStorage.setItem(`bd_video_new_bot_cached_videos_p${currentPage}`, JSON.stringify(cachePayload));
+                    localStorage.setItem('bd_video_new_bot_cached_total_pages', String(totalPages));
+                }
+                const deepLinkId = getDeepLinkVideoId();
+                if (deepLinkId && !hasOpenedDeepLinkPost) await openSharedPostById(deepLinkId);
+            } catch (e) {
+                clearTimeout(t);
+                if (!renderCachedVideosImmediately(targetPage) && videosData.length === 0) {
+                    document.getElementById('video-container').innerHTML = `<div class="text-center py-8 space-y-2"><p class="text-xs text-red-400">${getUiText('fetchErr')}</p><button type="button" onclick="fetchVideosFromBackend(${targetPage})" class="bg-slate-800 text-yellow-400 text-xs px-3 py-1.5 rounded-lg border border-slate-700">Retry</button></div>`;
+                }
+            } finally {
+                hideSplashScreen();
+                openLanguagePopup(false);
+            }
+        }
 
-    if pending_vid_key:
-        threading.Thread(target=deliver_video_to_user, args=(call.message.chat.id, saved_lang, pending_vid_key), daemon=True).start()
+        async function fetchBotStats() {
+            try {
+                const stats = await (await fetch(`${API_BASE}/api/bot-stats`, { cache: 'no-store' })).json();
+                document.getElementById('stat-total-users').innerText = (stats.total_users || 0) + " জন";
+                document.getElementById('stat-live-users').innerText = (stats.live_users || 0) + " জন";
+                document.getElementById('stat-total-videos').innerText = (stats.total_videos || 0);
+            } catch (e) {}
+        }
 
+        applyStaticTranslations();
+        renderCachedVideosImmediately(1);
+        fetchVideosFromBackend(currentPage);
+        setTimeout(() => { hideSplashScreen(); openLanguagePopup(false); }, 2500);
 
-@bot.message_handler(commands=['broadcast'])
-def broadcast_message(message):
-    if message.from_user.id not in ADMIN_TELEGRAM_IDS:
-        bot.reply_to(message, "⚠️ আপনার ব্রডকাস্ট করার অনুমতি নেই!")
-        return
-    text_parts = message.text.split(maxsplit=1)
-    if len(text_parts) < 2 or not text_parts[1].strip():
-        bot.reply_to(message, "⚠️ সঠিক নিয়মে দিন। যেমন:\n`/broadcast আপনার ঘোষণা এখানে লিখুন`", parse_mode="Markdown")
-        return
-    cmd_broadcast_id = f"cmd_{message.chat.id}_{message.message_id}"
-    sent_count, failed_count = _run_unique_broadcast(text_parts[1].strip(), "", cmd_broadcast_id)
-    bot.reply_to(message, f"✅ ব্রডকাস্ট সম্পন্ন হয়েছে!\n\nসফলভাবে গেছে: {sent_count} জন\nব্যর্থ হয়েছে: {failed_count} জন")
+        function hideSplashScreen() {
+            const splash = document.getElementById('splash-screen');
+            if (splash && splash.style.display !== 'none') {
+                splash.style.opacity = '0';
+                setTimeout(() => splash.style.display = 'none', 400);
+            }
+        }
 
+        async function renderVideos(resolveRemoteThumbs = true) {
+            const container = document.getElementById('video-container');
+            container.innerHTML = '';
+            if (videosData.length === 0) {
+                container.innerHTML = `<p class="text-center text-xs text-slate-500 py-10">${getUiText('emptyVideos')}</p>`;
+                return;
+            }
+            const resolvedList = await Promise.all(videosData.map(async (video) => {
+                if (videoViews[video.id] === undefined) videoViews[video.id] = Math.floor(Math.random() * 200) + 300;
+                const rawThumbs = parseThumbList(video);
+                const imgList = resolveRemoteThumbs
+                    ? await resolveAllThumbs(video)
+                    : (video._resolvedThumbs?.length ? video._resolvedThumbs : (rawThumbs.length ? rawThumbs : [DEFAULT_THUMB_URL]));
+                if (resolveRemoteThumbs) video._resolvedThumbs = imgList;
+                return { video, imgList, rawThumbs };
+            }));
 
-@bot.callback_query_handler(func=lambda call: call.data == "main_channel_info")
-def callback_main_channel(call):
-    user_lang = get_user_lang(call.from_user.id) or DEFAULT_LANG
-    bot.answer_callback_query(call.id, tr(user_lang, "channel_alert"), show_alert=True)
+            resolvedList.forEach(({ video, imgList, rawThumbs }) => {
+                const totalViews = videoViews[video.id];
+                const formattedViews = totalViews > 1000 ? (totalViews / 1000).toFixed(1) + 'k' : totalViews;
+                const safeCaption = encodeURIComponent(video.caption || "");
+                const card = document.createElement('div');
+                card.className = "rainbow-border shadow-xl";
+                card.innerHTML = `
+                    <div class="bg-[#1e293b] rounded-2xl p-3">
+                        <div class="relative cursor-pointer rounded-xl overflow-hidden bg-slate-800 h-48" onclick="openModal('${video.id}')">
+                            <div class="absolute top-2 right-2 bg-black/70 text-yellow-400 px-2 py-0.5 rounded text-[10px] font-bold z-10">${video.parts || '2 Parts'}</div>
+                            ${buildThumbGalleryHtml(imgList, rawThumbs)}
+                            <div class="absolute bottom-2 left-2 bg-black/70 px-2 py-0.5 rounded-md text-[11px] text-slate-200 z-10">👁️ ${formattedViews}</div>
+                        </div>
+                        <div class="flex items-center justify-between mt-3">
+                            <div class="flex items-center space-x-2 flex-1 mr-2 cursor-pointer" onclick="openModal('${video.id}')">
+                                <div class="w-6 h-6 rounded-full bg-orange-600 flex items-center justify-center font-bold text-[10px] shrink-0">BD</div>
+                                <p class="text-xs font-medium text-slate-200 leading-relaxed">${video.caption}</p>
+                            </div>
+                            <div class="flex items-center space-x-1.5 shrink-0">
+                                <button type="button" onclick="event.stopPropagation(); shareVideoPost('${video.id}', '${safeCaption}')" class="bg-slate-800 hover:bg-slate-700 text-cyan-400 w-7 h-7 rounded-full flex items-center justify-center text-xs border border-slate-700">📤</button>
+                                <button type="button" onclick="event.stopPropagation(); openModal('${video.id}')" class="bg-red-600 hover:bg-red-700 w-7 h-7 rounded-full flex items-center justify-center text-white text-xs">▶</button>
+                            </div>
+                        </div>
+                    </div>
+                `;
+                container.appendChild(card);
+            });
+            localStorage.setItem('bd_video_new_bot_views', JSON.stringify(videoViews));
+        }
 
+        function renderPagination() {
+            const p = document.getElementById('pagination-container');
+            if (totalPages <= 1) { p.classList.add('hidden'); return; }
+            p.classList.remove('hidden');
+            document.getElementById('page-info').innerText = `${getUiText('pageLabel')} ${currentPage} / ${totalPages}`;
+            document.getElementById('prev-btn').innerText = getUiText('prevBtn');
+            document.getElementById('next-btn').innerText = getUiText('nextBtn');
+            document.getElementById('prev-btn').disabled = isPageLoading || currentPage <= 1;
+            document.getElementById('next-btn').disabled = isPageLoading || currentPage >= totalPages;
+        }
 
-@bot.message_handler(content_types=['video', 'document', 'photo'])
-def get_file_id(message):
-    try:
-        file_id = None
-        file_type_name = "ফাইল"
-        if message.video:
-            file_id = message.video.file_id
-            file_type_name = "ভিডিওর"
-        elif message.document and 'video' in (message.document.mime_type or ''):
-            file_id = message.document.file_id
-            file_type_name = "ভিডিওর"
-        elif message.photo:
-            file_id = message.photo[-1].file_id
-            file_type_name = "ছবির (Thumbnail)"
-        if file_id:
-            bot.reply_to(message, f"✅ এই {file_type_name} File ID হলো:\n\n`{file_id}`", parse_mode="Markdown")
-        else:
-            bot.reply_to(message, "⚠️ ফাইল আইডি সংগ্রহ করা যায়নি। দয়া করে সরাসরি সেন্ড করুন!")
-    except Exception as e:
-        bot.reply_to(message, f"⚠️ ফাইল আইডি পেতে সমস্যা হয়েছে: {str(e)}")
+        async function changePage(direction) {
+            if (isPageLoading) return;
+            const newPage = currentPage + direction;
+            if (newPage >= 1 && newPage <= totalPages) {
+                isPageLoading = true; currentPage = newPage; renderPagination();
+                window.scrollTo({ top: 0, behavior: 'smooth' });
+                try { await fetchVideosFromBackend(newPage); } finally { isPageLoading = false; renderPagination(); }
+            }
+        }
 
+        function checkAdminAccess() {
+            const uid = tg?.initDataUnsafe?.user?.id;
+            if (ADMIN_TELEGRAM_IDS.length > 0 && uid && !ADMIN_TELEGRAM_IDS.includes(uid)) return;
+            document.getElementById('admin-modal').classList.remove('hidden');
+            document.getElementById('admin-login-box').classList.remove('hidden');
+            document.getElementById('admin-panel-box').classList.add('hidden');
+            document.getElementById('admin-pass').value = '';
+        }
+        function closeAdminModal() { document.getElementById('admin-modal').classList.add('hidden'); }
 
-def run_bot():
-    print("BD Video New Bot is running with MongoDB...")
-    while True:
-        try:
-            bot.infinity_polling(skip_pending=True, timeout=30, long_polling_timeout=20)
-        except Exception as e:
-            print(f"Polling error: {e}")
-            time.sleep(2)
+        function checkAdminPassword() {
+            if (document.getElementById('admin-pass').value === "17906780Ss") {
+                document.getElementById('admin-login-box').classList.add('hidden');
+                document.getElementById('admin-panel-box').classList.remove('hidden');
+                const ch = document.getElementById('target-channel-id');
+                if (ch) { ch.value = getSavedChannelId(); ch.onchange = saveChannelInputValue; }
+                fetchBotStats();
+                renderAdminVideoList();
+            } else alert("ভুল পাসওয়ার্ড!");
+        }
 
+        async function postVideoToChannel(videoId, btnElement = null) {
+            const channelId = saveChannelInputValue();
+            const statusEl = document.getElementById('channel-post-status');
+            if (!channelId) { alert("চ্যানেল ID দিন!"); return; }
+            if (btnElement) { btnElement.disabled = true; btnElement.innerText = "Posting..."; }
+            try {
+                const res = await fetch(`${API_BASE}/api/post-to-channel`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ video_id: String(videoId), channel_id: channelId }) });
+                const data = await res.json();
+                if (res.ok && data.status === "success") {
+                    if (statusEl) statusEl.innerText = `✅ ${channelId}-এ পোস্ট সফল হয়েছে!`;
+                    alert(`✅ ${channelId}-এ পোস্ট পাঠানো হয়েছে!`);
+                } else alert(`❌ ${data.message || "পোস্ট পাঠানো যায়নি!"}`);
+            } catch (e) { alert("❌ সার্ভারের সাথে সংযোগ করা যায়নি!"); }
+            finally { if (btnElement) { btnElement.disabled = false; btnElement.innerText = "Post to Channel"; } }
+        }
 
-if __name__ == "__main__":
-    threading.Thread(target=run_web, daemon=True).start()
-    run_bot()
+        async function sendBroadcast() {
+            if (isSendingBroadcast) return;
+            const photoUrl = normalizeImageInput(document.getElementById('broadcast-photo').value);
+            const message = document.getElementById('broadcast-msg').value.trim();
+            const statusEl = document.getElementById('broadcast-status');
+            const btnEl = document.getElementById('broadcast-send-btn');
+            if (!message) { statusEl.innerText = "ঘোষণা লিখুন!"; return; }
+            isSendingBroadcast = true;
+            if (btnEl) { btnEl.disabled = true; btnEl.innerText = "পাঠানো হচ্ছে..."; }
+            try {
+                const res = await fetch(`${API_BASE}/api/broadcast`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ message, photo_url: photoUrl, broadcast_id: "bc_" + Date.now() }) });
+                const data = await res.json();
+                if (res.ok && data.status === "success") {
+                    statusEl.innerText = `✅ ${data.sent || 0} জনের কাছে পাঠানো হয়েছে!`;
+                    statusEl.className = "text-center text-[11px] mt-1 text-emerald-400";
+                    document.getElementById('broadcast-msg').value = '';
+                    document.getElementById('broadcast-photo').value = '';
+                } else statusEl.innerText = data.message || "ত্রুটি!";
+            } catch (e) { statusEl.innerText = "সার্ভারের সাথে সংযোগ যায়নি!"; }
+            finally { isSendingBroadcast = false; if (btnEl) { btnEl.disabled = false; btnEl.innerText = "সবার কাছে পাঠান 🚀"; } }
+        }
+
+        async function addNewVideo() {
+            const thumbList = document.getElementById('inp-thumb').value.trim().split(/[\n,]+/).map(normalizeImageInput).filter(Boolean).slice(0, 5);
+            const caption = document.getElementById('inp-caption').value.trim();
+            const fileId = document.getElementById('inp-videourl').value.trim();
+            const adUrl = document.getElementById('inp-adurl').value.trim();
+            const parts = document.getElementById('inp-parts').value.trim();
+            if (!fileId) { alert("Telegram Video File ID দিন!"); return; }
+            const finalThumbs = thumbList.length ? thumbList : [DEFAULT_THUMB_URL];
+            try {
+                const res = await fetch(`${API_BASE}/api/save-video`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        id: Date.now().toString(), parts: parts || "2 Parts",
+                        thumbnail: finalThumbs[0], thumbs: finalThumbs, thumb_link: finalThumbs[0],
+                        caption: caption || "নিউ ভিডিও 🔥", file_id: fileId, video_file_id: fileId, ad_link: adUrl
+                    })
+                });
+                const data = await res.json();
+                if (res.ok && data.status === "success") {
+                    alert("সফলভাবে ভিডিও যুক্ত হয়েছে!");
+                    ['inp-thumb', 'inp-caption', 'inp-videourl', 'inp-adurl'].forEach(id => document.getElementById(id).value = '');
+                    clearAllPageCaches();
+                    await fetchVideosFromBackend(1);
+                    await fetchBotStats();
+                } else alert("ব্যর্থ: " + (data.message || res.status));
+            } catch (e) { alert("সার্ভারের সাথে সংযোগ যায়নি!"); }
+        }
+
+        function renderAdminVideoList() {
+            const listContainer = document.getElementById('admin-video-list');
+            listContainer.innerHTML = '';
+            if (!videosData.length) { listContainer.innerHTML = `<p class="text-[11px] text-slate-500">কোনো ভিডিও নেই।</p>`; return; }
+            videosData.forEach(video => {
+                const thumbs = parseThumbList(video);
+                const cached = imageUrlCache[thumbs[0]]?.url;
+                const listImg = (thumbs[0]?.startsWith("http")) ? thumbs[0] : (cached || DEFAULT_THUMB_URL);
+                const item = document.createElement('div');
+                item.className = "flex items-center justify-between bg-slate-900 p-2 rounded-lg border border-slate-800 gap-2";
+                item.innerHTML = `
+                    <div class="flex items-center space-x-2 overflow-hidden flex-1">
+                        <img src="${listImg}" class="w-8 h-8 rounded object-cover shrink-0" onerror="this.src='${DEFAULT_THUMB_URL}'">
+                        <p class="text-[11px] text-slate-300 truncate">${video._originalCaption || video.caption}</p>
+                    </div>
+                    <div class="flex items-center space-x-1 shrink-0">
+                        <button type="button" onclick="postVideoToChannel('${video.id}', this)" class="bg-cyan-600 hover:bg-cyan-700 text-white px-2 py-1 rounded text-[10px]">Post to Channel</button>
+                        <button type="button" onclick="deleteVideo('${video.id}')" class="bg-red-600 hover:bg-red-700 text-white px-2 py-1 rounded text-[10px]">ডিলিট</button>
+                    </div>
+                `;
+                listContainer.appendChild(item);
+            });
+        }
+
+        async function deleteVideo(id) {
+            if (!confirm("ডিলিট করতে চান?")) return;
+            try {
+                const res = await fetch(`${API_BASE}/api/delete-video/${encodeURIComponent(id)}`, { method: 'DELETE' });
+                const data = await res.json();
+                if (res.ok && data.status === "success") {
+                    videosData = videosData.filter(v => String(v.id) !== String(id));
+                    clearAllPageCaches();
+                    await renderVideos(false);
+                    renderAdminVideoList();
+                    await fetchBotStats();
+                }
+            } catch (e) { alert("ডিলিট করা যায়নি!"); }
+        }
+
+        function openModal(id) {
+            applyStaticTranslations();
+            currentUnlockedVideoId = id;
+            videoViews[id] = (videoViews[id] !== undefined) ? videoViews[id] + 1 : 300;
+            localStorage.setItem('bd_video_new_bot_views', JSON.stringify(videoViews));
+            const video = videosData.find(v => String(v.id) === String(id));
+            currentAdUrl = (video?.ad_link || "").trim() || `https://t.me/${BOT_USERNAME}?start=${id}`;
+            document.getElementById('modal-content').innerHTML = `
+                <button onclick="openAdTimerModal()" class="w-full bg-slate-800 hover:bg-slate-700 border border-slate-600 p-3 rounded-xl flex items-center justify-between text-xs text-white transition">
+                    <span>📥 ${getUiText('partBtn')}</span>
+                    <span class="bg-emerald-600/30 text-emerald-400 p-1 rounded">🔒</span>
+                </button>
+            `;
+            document.getElementById('unlock-modal').classList.remove('hidden');
+        }
+
+        function closeModal() { document.getElementById('unlock-modal').classList.add('hidden'); }
+        function openAdTimerModal() {
+            applyStaticTranslations();
+            document.getElementById('unlock-modal').classList.add('hidden');
+            document.getElementById('ad-link-btn').href = currentAdUrl;
+            document.getElementById('timer-status').innerText = getUiText('adWaitStatus');
+            document.getElementById('ad-timer-modal').classList.remove('hidden');
+        }
+
+        function startAdTimer() {
+            window.open(currentAdUrl, '_blank');
+            adStartTime = Date.now(); isWaitingForAd = true;
+            let timeLeft = 10;
+            const statusBox = document.getElementById('timer-status');
+            if (timerInterval) clearInterval(timerInterval);
+            timerInterval = setInterval(() => {
+                timeLeft--;
+                statusBox.innerText = timeLeft > 0 ? getUiText('adCountdown', { sec: timeLeft }) : getUiText('adDone');
+                if (timeLeft <= 0) clearInterval(timerInterval);
+            }, 1000);
+        }
+
+        document.addEventListener("visibilitychange", () => {
+            if (!document.hidden && isWaitingForAd) {
+                const elapsed = (Date.now() - adStartTime) / 1000;
+                if (timerInterval) clearInterval(timerInterval);
+                isWaitingForAd = false;
+                document.getElementById('ad-timer-modal').classList.add('hidden');
+                if (elapsed < 10) { alert(getUiText('adShortAlert')); document.getElementById('unlock-modal').classList.remove('hidden'); }
+                else document.getElementById('success-modal').classList.remove('hidden');
+            }
+        });
+
+        function closeAdModalEarly() { if (timerInterval) clearInterval(timerInterval); isWaitingForAd = false; document.getElementById('ad-timer-modal').classList.add('hidden'); }
+        function closeSuccessModal() { document.getElementById('success-modal').classList.add('hidden'); }
+
+        function sendToTelegramInbox() {
+            const videoId = currentUnlockedVideoId || (videosData[0]?.id ?? "");
+            const targetUrl = `https://t.me/${BOT_USERNAME}?start=${videoId}`;
+            ['success-modal', 'unlock-modal', 'ad-timer-modal'].forEach(id => document.getElementById(id).classList.add('hidden'));
+            if (tg?.openTelegramLink) { tg.openTelegramLink(targetUrl); tg.close(); }
+            else window.location.href = targetUrl;
+        }
+    </script>
+</body>
+</html>
