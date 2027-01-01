@@ -37,11 +37,13 @@ videos_collection = db["videos"]
 users_collection = db["users"]
 broadcast_logs_collection = db["broadcast_logs"]
 channel_settings_collection = db["channel_settings"]
+scheduled_deletes_collection = db["scheduled_deletes"]
 
 DEFAULT_THUMB_URL = "https://files.catbox.moe/ltjvrt.png"
 BOT_USERNAME = os.environ.get("BOT_USERNAME", "bd_video_new_bot").lstrip("@").strip()
 WEB_APP_URL = os.environ.get("WEB_APP_URL", "https://sobujvaii.github.io/bd-video-bot/").strip()
 ADMIN_TELEGRAM_IDS = [8326665891, 8518594452]
+AUTO_DELETE_SECONDS = int(os.environ.get("AUTO_DELETE_SECONDS", "900"))
 
 BOT_TOKEN = (os.environ.get("BOT_TOKEN") or "").replace("\r", "").replace("\n", "").strip()
 if not BOT_TOKEN:
@@ -139,6 +141,8 @@ _CAPTION_MEM_CACHE = {}
 _IMAGE_URL_CACHE = {}
 _BROADCAST_LOCK = threading.Lock()
 _ACTIVE_BROADCAST_KEYS = set()
+_WORKER_STARTED = False
+_WORKER_LOCK = threading.Lock()
 
 
 def get_lang(lang_code):
@@ -166,6 +170,62 @@ def set_user_lang(user_id, lang_code):
         upsert=True,
     )
     return lang
+
+
+def schedule_message_delete(chat_id, message_id, delay_seconds=AUTO_DELETE_SECONDS):
+    delete_at = datetime.utcnow() + timedelta(seconds=max(1, int(delay_seconds)))
+    try:
+        scheduled_deletes_collection.update_one(
+            {"chat_id": int(chat_id), "message_id": int(message_id)},
+            {
+                "$set": {
+                    "chat_id": int(chat_id),
+                    "message_id": int(message_id),
+                    "delete_at": delete_at,
+                    "created_at": datetime.utcnow(),
+                }
+            },
+            upsert=True,
+        )
+    except Exception as e:
+        print(f"Schedule delete error ({chat_id}/{message_id}): {e}")
+
+
+def _auto_delete_worker():
+    print("Auto-delete worker started...")
+    while True:
+        try:
+            now = datetime.utcnow()
+            due_docs = list(scheduled_deletes_collection.find({"delete_at": {"$lte": now}}).limit(50))
+            for doc in due_docs:
+                chat_id = doc["chat_id"]
+                msg_id = doc["message_id"]
+                try:
+                    bot.delete_message(chat_id, msg_id)
+                    scheduled_deletes_collection.delete_one({"_id": doc["_id"]})
+                except Exception as err:
+                    err_low = str(err).lower()
+                    print(f"Auto-delete failed ({chat_id}/{msg_id}): {err}")
+                    if (
+                        "message to delete not found" in err_low
+                        or "message can't be deleted" in err_low
+                        or "chat not found" in err_low
+                        or "bot was blocked" in err_low
+                        or "forbidden" in err_low
+                    ):
+                        scheduled_deletes_collection.delete_one({"_id": doc["_id"]})
+        except Exception as e:
+            print(f"Auto-delete worker loop error: {e}")
+        time.sleep(20)
+
+
+def start_auto_delete_worker_once():
+    global _WORKER_STARTED
+    with _WORKER_LOCK:
+        if _WORKER_STARTED:
+            return
+        _WORKER_STARTED = True
+        threading.Thread(target=_auto_delete_worker, daemon=True).start()
 
 
 def _save_caption_cache(vid_key, lang, text):
@@ -410,6 +470,7 @@ def _cors_json(payload, status=200):
 
 @app.route('/')
 def home():
+    start_auto_delete_worker_once()
     return "BD Video New Bot and MongoDB API are running and alive!"
 
 
@@ -698,15 +759,7 @@ def deliver_video_to_user(chat_id, user_lang, vid_key):
     try:
         file_to_send = v_data.get("video_file_id") or v_data.get("file_id")
         sent_msg = bot.send_video(chat_id, file_to_send, caption=full_caption, reply_markup=markup)
-
-        def delete_later(target_chat_id, msg_id):
-            time.sleep(900)
-            try:
-                bot.delete_message(target_chat_id, msg_id)
-            except Exception as err:
-                print(f"Auto-delete error: {err}")
-
-        threading.Thread(target=delete_later, args=(chat_id, sent_msg.message_id), daemon=True).start()
+        schedule_message_delete(chat_id, sent_msg.message_id, delay_seconds=AUTO_DELETE_SECONDS)
     except Exception as e:
         bot.send_message(chat_id, tr(lang, "send_err", err=str(e)))
 
@@ -835,5 +888,6 @@ def run_bot():
 
 
 if __name__ == "__main__":
+    start_auto_delete_worker_once()
     threading.Thread(target=run_web, daemon=True).start()
     run_bot()
